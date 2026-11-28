@@ -1,5 +1,8 @@
 # What's new
 
+- Racebots now can deal with asteroids
+- Added FX effects for asteroids
+
 ## 5.1.0 (2026-11-14)
 
 - **Modern FX graphics** – the client got a full effects layer (switch back to the classic look anytime in the launcher)

@@ -1,0 +1,3053 @@
+<XPilotMap version="1.1"
+           description="Race through an asteroid belt: shoot your way through, rocks drop boosts">
+<GeneralOptions>
+<Option name="mapName" value="Belt Rally"/>
+<Option name="mapAuthor" value="XPilot TNG"/>
+<Option name="mapWidth" value="8263"/>
+<Option name="mapHeight" value="7950"/>
+<Option name="teamPlay" value="no"/>
+<Option name="timing" value="yes"/>
+<Option name="raceLaps" value="3"/>
+<Option name="checkpointRadius" value="8"/>
+<Option name="edgeWrap" value="no"/>
+<Option name="edgeBounce" value="yes"/>
+<Option name="limitedLives" value="no"/>
+<Option name="gravity" value="0"/>
+<Option name="friction" value="0.02"/>
+<Option name="smartBotType" value="race"/>
+<Option name="maxRobots" value="0"/>
+<Option name="maxSmartRobots" value="4"/>
+<Option name="robotsFillTo" value="yes"/>
+<Option name="asteroidConcentratorProb" value="1.0"/>
+<Option name="asteroidConcentratorVisible" value="yes"/>
+<Option name="asteroidsOnRadar" value="yes"/>
+<Option name="asteroidCollisionMayKill" value="yes"/>
+<Option name="minVisibilityDistance" value="328"/>
+<Option name="asteroidsWallBounce" value="yes"/>
+<Option name="objectWallBounceBrakeFactor" value="0.97"/>
+<Option name="maxObjectWallBounceSpeed" value="60"/>
+<Option name="asteroidProb" value="8e-9"/>
+<Option name="maxAsteroidDensity" value="0.0011"/>
+<Option name="asteroidConcentratorRadius" value="5"/>
+<Option name="asteroidItemProb" value="0.35"/>
+<Option name="asteroidMaxItems" value="1"/>
+<Option name="maxItemDensity" value="0.0"/>
+<Option name="itemAfterburnerProb" value="6e-9"/>
+<Option name="itemEmergencyThrustProb" value="4e-9"/>
+<Option name="itemEnergyPackProb" value="4e-9"/>
+<Option name="itemEmergencyShieldProb" value="3e-9"/>
+<Option name="itemWideangleProb" value="2e-9"/>
+<Option name="itemDeflectorProb" value="2e-9"/>
+<Option name="itemTankProb" value="1e-9"/>
+<Option name="itemMissileProb" value="0"/>
+<Option name="itemMineProb" value="0"/>
+<Option name="itemLaserProb" value="0"/>
+<Option name="itemCloakProb" value="0"/>
+<Option name="itemSensorProb" value="0"/>
+<Option name="itemECMProb" value="0"/>
+<Option name="itemTransporterProb" value="0"/>
+<Option name="itemTractorBeamProb" value="0"/>
+<Option name="itemRearshotProb" value="0"/>
+<Option name="itemAutopilotProb" value="0"/>
+<Option name="itemHyperJumpProb" value="0"/>
+<Option name="itemPhasingProb" value="0"/>
+<Option name="itemMirrorProb" value="0"/>
+<Option name="itemArmorProb" value="0"/>
+<Option name="allowNukes" value="no"/>
+<Option name="allowClusters" value="no"/>
+<Option name="allowShields" value="no"/>
+<Option name="allowPlayerCrashes" value="yes"/>
+<Option name="maxUnshieldedWallBounceSpeed" value="40"/>
+<Option name="initialFuel" value="1000"/>
+<Option name="maxPlayerShots" value="8"/>
+</GeneralOptions>
+<Edgestyle id="wall_es" width="2" color="B8A8F0" style="0"/>
+<Polystyle id="wall_ps" color="3A3550" defedge="wall_es" flags="1"/>
+<Edgestyle id="hub_es" width="2" color="F0C878" style="0"/>
+<Polystyle id="hub_ps" color="5A4630" defedge="hub_es" flags="1"/>
+<Edgestyle id="gate_es" width="2" color="7CFFB0" style="0"/>
+<Polystyle id="gate_ps" color="2E5A44" defedge="gate_es" flags="1"/>
+<Edgestyle id="text_es" width="-1" color="C8B8FF" style="0"/>
+<Polystyle id="text_ps" color="8C7CC8" defedge="text_es" flags="1"/>
+<Polygon x="528831" y="508799" style="wall_ps">
+<Offset x="-264417" y="0"/>
+<Offset x="0" y="-11240"/>
+<Offset x="1728" y="-35"/>
+<Offset x="1726" y="-104"/>
+<Offset x="1724" y="-174"/>
+<Offset x="1720" y="-242"/>
+<Offset x="1716" y="-312"/>
+<Offset x="1709" y="-381"/>
+<Offset x="1703" y="-448"/>
+<Offset x="1694" y="-517"/>
+<Offset x="1684" y="-583"/>
+<Offset x="1674" y="-650"/>
+<Offset x="1661" y="-715"/>
+<Offset x="1649" y="-781"/>
+<Offset x="1635" y="-844"/>
+<Offset x="1620" y="-908"/>
+<Offset x="1604" y="-970"/>
+<Offset x="1587" y="-1030"/>
+<Offset x="1568" y="-1091"/>
+<Offset x="1550" y="-1149"/>
+<Offset x="1530" y="-1207"/>
+<Offset x="1510" y="-1263"/>
+<Offset x="1487" y="-1317"/>
+<Offset x="1466" y="-1371"/>
+<Offset x="1442" y="-1423"/>
+<Offset x="1419" y="-1472"/>
+<Offset x="1394" y="-1522"/>
+<Offset x="1370" y="-1568"/>
+<Offset x="1344" y="-1613"/>
+<Offset x="1318" y="-1657"/>
+<Offset x="1291" y="-1699"/>
+<Offset x="1264" y="-1739"/>
+<Offset x="1237" y="-1777"/>
+<Offset x="1209" y="-1812"/>
+<Offset x="1182" y="-1847"/>
+<Offset x="1153" y="-1880"/>
+<Offset x="1125" y="-1909"/>
+<Offset x="1097" y="-1938"/>
+<Offset x="1068" y="-1964"/>
+<Offset x="1040" y="-1989"/>
+<Offset x="1011" y="-2010"/>
+<Offset x="984" y="-2031"/>
+<Offset x="955" y="-2048"/>
+<Offset x="927" y="-2065"/>
+<Offset x="899" y="-2078"/>
+<Offset x="872" y="-2090"/>
+<Offset x="845" y="-2100"/>
+<Offset x="819" y="-2107"/>
+<Offset x="793" y="-2112"/>
+<Offset x="767" y="-2116"/>
+<Offset x="742" y="-2118"/>
+<Offset x="718" y="-2116"/>
+<Offset x="694" y="-2114"/>
+<Offset x="672" y="-2109"/>
+<Offset x="649" y="-2103"/>
+<Offset x="628" y="-2094"/>
+<Offset x="607" y="-2083"/>
+<Offset x="588" y="-2071"/>
+<Offset x="569" y="-2056"/>
+<Offset x="552" y="-2041"/>
+<Offset x="535" y="-2022"/>
+<Offset x="520" y="-2003"/>
+<Offset x="505" y="-1981"/>
+<Offset x="492" y="-1959"/>
+<Offset x="479" y="-1933"/>
+<Offset x="469" y="-1908"/>
+<Offset x="459" y="-1880"/>
+<Offset x="450" y="-1851"/>
+<Offset x="443" y="-1820"/>
+<Offset x="437" y="-1788"/>
+<Offset x="432" y="-1756"/>
+<Offset x="429" y="-1721"/>
+<Offset x="428" y="-1685"/>
+<Offset x="426" y="-1649"/>
+<Offset x="427" y="-1611"/>
+<Offset x="429" y="-1572"/>
+<Offset x="433" y="-1533"/>
+<Offset x="437" y="-1493"/>
+<Offset x="444" y="-1452"/>
+<Offset x="451" y="-1409"/>
+<Offset x="460" y="-1368"/>
+<Offset x="470" y="-1324"/>
+<Offset x="482" y="-1281"/>
+<Offset x="495" y="-1236"/>
+<Offset x="509" y="-1193"/>
+<Offset x="525" y="-1148"/>
+<Offset x="542" y="-1104"/>
+<Offset x="560" y="-1058"/>
+<Offset x="580" y="-1014"/>
+<Offset x="600" y="-968"/>
+<Offset x="623" y="-924"/>
+<Offset x="645" y="-880"/>
+<Offset x="670" y="-834"/>
+<Offset x="695" y="-791"/>
+<Offset x="721" y="-747"/>
+<Offset x="749" y="-703"/>
+<Offset x="777" y="-660"/>
+<Offset x="807" y="-618"/>
+<Offset x="837" y="-577"/>
+<Offset x="869" y="-535"/>
+<Offset x="900" y="-495"/>
+<Offset x="933" y="-455"/>
+<Offset x="967" y="-417"/>
+<Offset x="1000" y="-379"/>
+<Offset x="1036" y="-342"/>
+<Offset x="1071" y="-306"/>
+<Offset x="1107" y="-272"/>
+<Offset x="1143" y="-238"/>
+<Offset x="1180" y="-205"/>
+<Offset x="1217" y="-175"/>
+<Offset x="1254" y="-144"/>
+<Offset x="1291" y="-116"/>
+<Offset x="1330" y="-89"/>
+<Offset x="1367" y="-62"/>
+<Offset x="1405" y="-39"/>
+<Offset x="1442" y="-15"/>
+<Offset x="1480" y="7"/>
+<Offset x="1518" y="27"/>
+<Offset x="1555" y="45"/>
+<Offset x="1591" y="62"/>
+<Offset x="1628" y="78"/>
+<Offset x="1665" y="92"/>
+<Offset x="1699" y="104"/>
+<Offset x="1735" y="115"/>
+<Offset x="1769" y="123"/>
+<Offset x="1803" y="131"/>
+<Offset x="1836" y="137"/>
+<Offset x="1868" y="141"/>
+<Offset x="1900" y="144"/>
+<Offset x="1930" y="145"/>
+<Offset x="1959" y="143"/>
+<Offset x="1987" y="142"/>
+<Offset x="2014" y="137"/>
+<Offset x="2041" y="132"/>
+<Offset x="2065" y="125"/>
+<Offset x="2089" y="116"/>
+<Offset x="2111" y="106"/>
+<Offset x="2132" y="94"/>
+<Offset x="2151" y="81"/>
+<Offset x="2169" y="66"/>
+<Offset x="2185" y="50"/>
+<Offset x="2200" y="32"/>
+<Offset x="2214" y="13"/>
+<Offset x="2225" y="-7"/>
+<Offset x="2235" y="-28"/>
+<Offset x="2243" y="-52"/>
+<Offset x="2249" y="-76"/>
+<Offset x="2255" y="-101"/>
+<Offset x="2257" y="-127"/>
+<Offset x="2258" y="-155"/>
+<Offset x="2257" y="-184"/>
+<Offset x="2254" y="-213"/>
+<Offset x="2250" y="-244"/>
+<Offset x="2244" y="-275"/>
+<Offset x="2235" y="-308"/>
+<Offset x="2224" y="-340"/>
+<Offset x="2212" y="-375"/>
+<Offset x="2199" y="-409"/>
+<Offset x="2181" y="-444"/>
+<Offset x="2164" y="-480"/>
+<Offset x="2144" y="-516"/>
+<Offset x="2122" y="-553"/>
+<Offset x="2098" y="-590"/>
+<Offset x="2072" y="-627"/>
+<Offset x="2044" y="-665"/>
+<Offset x="2014" y="-703"/>
+<Offset x="1984" y="-742"/>
+<Offset x="1949" y="-779"/>
+<Offset x="1915" y="-818"/>
+<Offset x="1878" y="-856"/>
+<Offset x="1839" y="-894"/>
+<Offset x="1799" y="-932"/>
+<Offset x="1756" y="-971"/>
+<Offset x="1713" y="-1007"/>
+<Offset x="1667" y="-1046"/>
+<Offset x="1621" y="-1082"/>
+<Offset x="1572" y="-1119"/>
+<Offset x="1522" y="-1155"/>
+<Offset x="1470" y="-1190"/>
+<Offset x="1418" y="-1226"/>
+<Offset x="1364" y="-1260"/>
+<Offset x="1308" y="-1294"/>
+<Offset x="1252" y="-1327"/>
+<Offset x="1194" y="-1359"/>
+<Offset x="1135" y="-1391"/>
+<Offset x="1076" y="-1422"/>
+<Offset x="1014" y="-1451"/>
+<Offset x="953" y="-1481"/>
+<Offset x="890" y="-1508"/>
+<Offset x="827" y="-1535"/>
+<Offset x="762" y="-1561"/>
+<Offset x="698" y="-1586"/>
+<Offset x="633" y="-1610"/>
+<Offset x="567" y="-1632"/>
+<Offset x="501" y="-1654"/>
+<Offset x="434" y="-1674"/>
+<Offset x="368" y="-1694"/>
+<Offset x="300" y="-1711"/>
+<Offset x="234" y="-1728"/>
+<Offset x="166" y="-1743"/>
+<Offset x="99" y="-1758"/>
+<Offset x="33" y="-1770"/>
+<Offset x="-34" y="-1782"/>
+<Offset x="-101" y="-1793"/>
+<Offset x="-167" y="-1801"/>
+<Offset x="-233" y="-1810"/>
+<Offset x="-298" y="-1816"/>
+<Offset x="-362" y="-1821"/>
+<Offset x="-427" y="-1825"/>
+<Offset x="-490" y="-1827"/>
+<Offset x="-553" y="-1829"/>
+<Offset x="-614" y="-1829"/>
+<Offset x="-674" y="-1829"/>
+<Offset x="-735" y="-1825"/>
+<Offset x="-793" y="-1822"/>
+<Offset x="-851" y="-1818"/>
+<Offset x="-907" y="-1811"/>
+<Offset x="-963" y="-1805"/>
+<Offset x="-1016" y="-1796"/>
+<Offset x="-1068" y="-1787"/>
+<Offset x="-1119" y="-1777"/>
+<Offset x="-1169" y="-1765"/>
+<Offset x="-1217" y="-1753"/>
+<Offset x="-1262" y="-1740"/>
+<Offset x="-1308" y="-1725"/>
+<Offset x="-1350" y="-1710"/>
+<Offset x="-1392" y="-1695"/>
+<Offset x="-1431" y="-1677"/>
+<Offset x="-1468" y="-1661"/>
+<Offset x="-1504" y="-1641"/>
+<Offset x="-1538" y="-1623"/>
+<Offset x="-1570" y="-1604"/>
+<Offset x="-1599" y="-1583"/>
+<Offset x="-1628" y="-1562"/>
+<Offset x="-1653" y="-1542"/>
+<Offset x="-1677" y="-1519"/>
+<Offset x="-1699" y="-1498"/>
+<Offset x="-1718" y="-1475"/>
+<Offset x="-1735" y="-1453"/>
+<Offset x="-1751" y="-1430"/>
+<Offset x="-1765" y="-1406"/>
+<Offset x="-1775" y="-1384"/>
+<Offset x="54817" y="0"/>
+<Offset x="0" y="275240"/>
+</Polygon>
+<Polygon x="0" y="508799" style="wall_ps">
+<Offset x="0" y="-275240"/>
+<Offset x="54814" y="0"/>
+<Offset x="-1775" y="1384"/>
+<Offset x="-1765" y="1406"/>
+<Offset x="-1751" y="1430"/>
+<Offset x="-1735" y="1453"/>
+<Offset x="-1719" y="1475"/>
+<Offset x="-1698" y="1498"/>
+<Offset x="-1677" y="1519"/>
+<Offset x="-1653" y="1542"/>
+<Offset x="-1628" y="1562"/>
+<Offset x="-1599" y="1583"/>
+<Offset x="-1570" y="1604"/>
+<Offset x="-1538" y="1623"/>
+<Offset x="-1504" y="1641"/>
+<Offset x="-1468" y="1661"/>
+<Offset x="-1431" y="1677"/>
+<Offset x="-1392" y="1695"/>
+<Offset x="-1350" y="1710"/>
+<Offset x="-1308" y="1725"/>
+<Offset x="-1263" y="1740"/>
+<Offset x="-1216" y="1753"/>
+<Offset x="-1169" y="1765"/>
+<Offset x="-1119" y="1777"/>
+<Offset x="-1069" y="1787"/>
+<Offset x="-1016" y="1796"/>
+<Offset x="-962" y="1805"/>
+<Offset x="-907" y="1811"/>
+<Offset x="-851" y="1818"/>
+<Offset x="-793" y="1822"/>
+<Offset x="-735" y="1825"/>
+<Offset x="-674" y="1829"/>
+<Offset x="-615" y="1829"/>
+<Offset x="-552" y="1829"/>
+<Offset x="-490" y="1827"/>
+<Offset x="-427" y="1825"/>
+<Offset x="-362" y="1821"/>
+<Offset x="-298" y="1816"/>
+<Offset x="-233" y="1810"/>
+<Offset x="-167" y="1801"/>
+<Offset x="-101" y="1793"/>
+<Offset x="-34" y="1782"/>
+<Offset x="32" y="1770"/>
+<Offset x="100" y="1758"/>
+<Offset x="166" y="1743"/>
+<Offset x="234" y="1728"/>
+<Offset x="300" y="1711"/>
+<Offset x="368" y="1694"/>
+<Offset x="434" y="1674"/>
+<Offset x="501" y="1654"/>
+<Offset x="567" y="1632"/>
+<Offset x="633" y="1610"/>
+<Offset x="698" y="1586"/>
+<Offset x="762" y="1561"/>
+<Offset x="827" y="1535"/>
+<Offset x="890" y="1508"/>
+<Offset x="953" y="1481"/>
+<Offset x="1014" y="1451"/>
+<Offset x="1076" y="1422"/>
+<Offset x="1135" y="1391"/>
+<Offset x="1194" y="1359"/>
+<Offset x="1251" y="1327"/>
+<Offset x="1309" y="1294"/>
+<Offset x="1364" y="1260"/>
+<Offset x="1417" y="1226"/>
+<Offset x="1471" y="1190"/>
+<Offset x="1522" y="1155"/>
+<Offset x="1572" y="1119"/>
+<Offset x="1621" y="1082"/>
+<Offset x="1667" y="1046"/>
+<Offset x="1713" y="1007"/>
+<Offset x="1756" y="971"/>
+<Offset x="1799" y="932"/>
+<Offset x="1839" y="894"/>
+<Offset x="1878" y="856"/>
+<Offset x="1914" y="818"/>
+<Offset x="1950" y="779"/>
+<Offset x="1983" y="742"/>
+<Offset x="2015" y="703"/>
+<Offset x="2044" y="665"/>
+<Offset x="2072" y="627"/>
+<Offset x="2098" y="590"/>
+<Offset x="2122" y="553"/>
+<Offset x="2144" y="516"/>
+<Offset x="2163" y="480"/>
+<Offset x="2182" y="444"/>
+<Offset x="2198" y="409"/>
+<Offset x="2213" y="375"/>
+<Offset x="2224" y="340"/>
+<Offset x="2235" y="308"/>
+<Offset x="2244" y="275"/>
+<Offset x="2250" y="244"/>
+<Offset x="2254" y="213"/>
+<Offset x="2257" y="184"/>
+<Offset x="2258" y="155"/>
+<Offset x="2257" y="127"/>
+<Offset x="2254" y="101"/>
+<Offset x="2250" y="76"/>
+<Offset x="2243" y="52"/>
+<Offset x="2235" y="28"/>
+<Offset x="2225" y="7"/>
+<Offset x="2213" y="-13"/>
+<Offset x="2201" y="-32"/>
+<Offset x="2185" y="-50"/>
+<Offset x="2169" y="-66"/>
+<Offset x="2151" y="-81"/>
+<Offset x="2132" y="-94"/>
+<Offset x="2111" y="-106"/>
+<Offset x="2089" y="-116"/>
+<Offset x="2065" y="-125"/>
+<Offset x="2040" y="-132"/>
+<Offset x="2015" y="-137"/>
+<Offset x="1987" y="-142"/>
+<Offset x="1959" y="-143"/>
+<Offset x="1930" y="-145"/>
+<Offset x="1899" y="-144"/>
+<Offset x="1868" y="-141"/>
+<Offset x="1836" y="-137"/>
+<Offset x="1803" y="-131"/>
+<Offset x="1770" y="-123"/>
+<Offset x="1735" y="-115"/>
+<Offset x="1699" y="-104"/>
+<Offset x="1665" y="-92"/>
+<Offset x="1628" y="-78"/>
+<Offset x="1591" y="-62"/>
+<Offset x="1555" y="-45"/>
+<Offset x="1518" y="-27"/>
+<Offset x="1480" y="-7"/>
+<Offset x="1442" y="15"/>
+<Offset x="1405" y="39"/>
+<Offset x="1367" y="62"/>
+<Offset x="1329" y="89"/>
+<Offset x="1292" y="116"/>
+<Offset x="1254" y="144"/>
+<Offset x="1217" y="175"/>
+<Offset x="1180" y="205"/>
+<Offset x="1143" y="238"/>
+<Offset x="1107" y="272"/>
+<Offset x="1071" y="306"/>
+<Offset x="1035" y="342"/>
+<Offset x="1001" y="379"/>
+<Offset x="967" y="417"/>
+<Offset x="933" y="455"/>
+<Offset x="900" y="495"/>
+<Offset x="869" y="535"/>
+<Offset x="837" y="577"/>
+<Offset x="806" y="618"/>
+<Offset x="778" y="660"/>
+<Offset x="749" y="703"/>
+<Offset x="721" y="747"/>
+<Offset x="695" y="791"/>
+<Offset x="670" y="834"/>
+<Offset x="645" y="880"/>
+<Offset x="622" y="924"/>
+<Offset x="601" y="968"/>
+<Offset x="579" y="1014"/>
+<Offset x="561" y="1058"/>
+<Offset x="542" y="1104"/>
+<Offset x="525" y="1148"/>
+<Offset x="509" y="1193"/>
+<Offset x="495" y="1236"/>
+<Offset x="482" y="1281"/>
+<Offset x="470" y="1324"/>
+<Offset x="460" y="1368"/>
+<Offset x="451" y="1409"/>
+<Offset x="444" y="1452"/>
+<Offset x="437" y="1493"/>
+<Offset x="433" y="1533"/>
+<Offset x="429" y="1572"/>
+<Offset x="427" y="1611"/>
+<Offset x="426" y="1649"/>
+<Offset x="427" y="1685"/>
+<Offset x="429" y="1721"/>
+<Offset x="433" y="1756"/>
+<Offset x="437" y="1788"/>
+<Offset x="443" y="1820"/>
+<Offset x="450" y="1851"/>
+<Offset x="459" y="1880"/>
+<Offset x="469" y="1908"/>
+<Offset x="479" y="1933"/>
+<Offset x="492" y="1959"/>
+<Offset x="505" y="1981"/>
+<Offset x="520" y="2003"/>
+<Offset x="535" y="2022"/>
+<Offset x="551" y="2041"/>
+<Offset x="570" y="2056"/>
+<Offset x="588" y="2071"/>
+<Offset x="607" y="2083"/>
+<Offset x="628" y="2094"/>
+<Offset x="649" y="2103"/>
+<Offset x="672" y="2109"/>
+<Offset x="694" y="2114"/>
+<Offset x="718" y="2116"/>
+<Offset x="742" y="2118"/>
+<Offset x="767" y="2116"/>
+<Offset x="793" y="2112"/>
+<Offset x="818" y="2107"/>
+<Offset x="846" y="2100"/>
+<Offset x="872" y="2090"/>
+<Offset x="899" y="2078"/>
+<Offset x="927" y="2065"/>
+<Offset x="955" y="2048"/>
+<Offset x="983" y="2031"/>
+<Offset x="1012" y="2010"/>
+<Offset x="1040" y="1989"/>
+<Offset x="1068" y="1964"/>
+<Offset x="1097" y="1938"/>
+<Offset x="1125" y="1909"/>
+<Offset x="1153" y="1880"/>
+<Offset x="1181" y="1847"/>
+<Offset x="1210" y="1812"/>
+<Offset x="1237" y="1777"/>
+<Offset x="1264" y="1739"/>
+<Offset x="1291" y="1699"/>
+<Offset x="1318" y="1657"/>
+<Offset x="1344" y="1613"/>
+<Offset x="1369" y="1568"/>
+<Offset x="1395" y="1522"/>
+<Offset x="1419" y="1472"/>
+<Offset x="1442" y="1423"/>
+<Offset x="1466" y="1371"/>
+<Offset x="1487" y="1317"/>
+<Offset x="1510" y="1263"/>
+<Offset x="1530" y="1207"/>
+<Offset x="1549" y="1149"/>
+<Offset x="1569" y="1091"/>
+<Offset x="1587" y="1030"/>
+<Offset x="1604" y="970"/>
+<Offset x="1620" y="908"/>
+<Offset x="1635" y="844"/>
+<Offset x="1649" y="781"/>
+<Offset x="1661" y="715"/>
+<Offset x="1674" y="650"/>
+<Offset x="1684" y="583"/>
+<Offset x="1694" y="517"/>
+<Offset x="1702" y="448"/>
+<Offset x="1710" y="381"/>
+<Offset x="1715" y="312"/>
+<Offset x="1721" y="242"/>
+<Offset x="1724" y="174"/>
+<Offset x="1726" y="104"/>
+<Offset x="1728" y="35"/>
+<Offset x="0" y="11240"/>
+<Offset x="-264414" y="0"/>
+</Polygon>
+<Polygon x="0" y="0" style="wall_ps">
+<Offset x="264414" y="0"/>
+<Offset x="0" y="78359"/>
+<Offset x="-1016" y="-26"/>
+<Offset x="-1017" y="-77"/>
+<Offset x="-1019" y="-129"/>
+<Offset x="-1023" y="-180"/>
+<Offset x="-1027" y="-231"/>
+<Offset x="-1032" y="-282"/>
+<Offset x="-1039" y="-331"/>
+<Offset x="-1047" y="-382"/>
+<Offset x="-1055" y="-431"/>
+<Offset x="-1064" y="-479"/>
+<Offset x="-1076" y="-527"/>
+<Offset x="-1087" y="-575"/>
+<Offset x="-1099" y="-620"/>
+<Offset x="-1113" y="-665"/>
+<Offset x="-1128" y="-710"/>
+<Offset x="-1143" y="-753"/>
+<Offset x="-1159" y="-795"/>
+<Offset x="-1175" y="-835"/>
+<Offset x="-1194" y="-876"/>
+<Offset x="-1212" y="-913"/>
+<Offset x="-1231" y="-951"/>
+<Offset x="-1251" y="-986"/>
+<Offset x="-1272" y="-1020"/>
+<Offset x="-1292" y="-1052"/>
+<Offset x="-1314" y="-1083"/>
+<Offset x="-1336" y="-1113"/>
+<Offset x="-1359" y="-1140"/>
+<Offset x="-1382" y="-1166"/>
+<Offset x="-1404" y="-1190"/>
+<Offset x="-1429" y="-1212"/>
+<Offset x="-1452" y="-1233"/>
+<Offset x="-1476" y="-1251"/>
+<Offset x="-1501" y="-1268"/>
+<Offset x="-1524" y="-1282"/>
+<Offset x="-1549" y="-1296"/>
+<Offset x="-1573" y="-1306"/>
+<Offset x="-1598" y="-1315"/>
+<Offset x="-1621" y="-1321"/>
+<Offset x="-1646" y="-1327"/>
+<Offset x="-1669" y="-1329"/>
+<Offset x="-1693" y="-1330"/>
+<Offset x="-1716" y="-1328"/>
+<Offset x="-1739" y="-1325"/>
+<Offset x="-1761" y="-1319"/>
+<Offset x="-1783" y="-1312"/>
+<Offset x="-1804" y="-1302"/>
+<Offset x="-1825" y="-1290"/>
+<Offset x="-1845" y="-1277"/>
+<Offset x="-1864" y="-1261"/>
+<Offset x="-1883" y="-1243"/>
+<Offset x="-1901" y="-1224"/>
+<Offset x="-1918" y="-1202"/>
+<Offset x="-1934" y="-1178"/>
+<Offset x="-1950" y="-1153"/>
+<Offset x="-1963" y="-1125"/>
+<Offset x="-1977" y="-1096"/>
+<Offset x="-1989" y="-1065"/>
+<Offset x="-2000" y="-1032"/>
+<Offset x="-2009" y="-997"/>
+<Offset x="-2019" y="-961"/>
+<Offset x="-2026" y="-923"/>
+<Offset x="-2033" y="-884"/>
+<Offset x="-2038" y="-842"/>
+<Offset x="-2041" y="-800"/>
+<Offset x="-2044" y="-756"/>
+<Offset x="-2045" y="-710"/>
+<Offset x="-2045" y="-664"/>
+<Offset x="-2043" y="-615"/>
+<Offset x="-2040" y="-566"/>
+<Offset x="-2036" y="-516"/>
+<Offset x="-2030" y="-464"/>
+<Offset x="-2022" y="-411"/>
+<Offset x="-2013" y="-357"/>
+<Offset x="-2004" y="-303"/>
+<Offset x="-1991" y="-248"/>
+<Offset x="-1978" y="-191"/>
+<Offset x="-1963" y="-135"/>
+<Offset x="-1947" y="-77"/>
+<Offset x="-1930" y="-18"/>
+<Offset x="-1910" y="39"/>
+<Offset x="-1890" y="99"/>
+<Offset x="-1867" y="158"/>
+<Offset x="-1844" y="218"/>
+<Offset x="-1819" y="278"/>
+<Offset x="-1793" y="338"/>
+<Offset x="-1765" y="398"/>
+<Offset x="-1736" y="458"/>
+<Offset x="-1705" y="518"/>
+<Offset x="-1674" y="578"/>
+<Offset x="-1641" y="637"/>
+<Offset x="-1606" y="697"/>
+<Offset x="-1572" y="756"/>
+<Offset x="-1534" y="815"/>
+<Offset x="-1497" y="873"/>
+<Offset x="-1458" y="930"/>
+<Offset x="-1418" y="988"/>
+<Offset x="-1378" y="1043"/>
+<Offset x="-1335" y="1100"/>
+<Offset x="-1293" y="1153"/>
+<Offset x="-1249" y="1208"/>
+<Offset x="-1204" y="1261"/>
+<Offset x="-1160" y="1312"/>
+<Offset x="-1113" y="1364"/>
+<Offset x="-1067" y="1413"/>
+<Offset x="-1020" y="1462"/>
+<Offset x="-972" y="1510"/>
+<Offset x="-924" y="1555"/>
+<Offset x="-875" y="1601"/>
+<Offset x="-826" y="1644"/>
+<Offset x="-777" y="1686"/>
+<Offset x="-728" y="1728"/>
+<Offset x="-678" y="1766"/>
+<Offset x="-628" y="1805"/>
+<Offset x="-578" y="1840"/>
+<Offset x="-529" y="1876"/>
+<Offset x="-478" y="1909"/>
+<Offset x="-430" y="1940"/>
+<Offset x="-380" y="1971"/>
+<Offset x="-330" y="1998"/>
+<Offset x="-283" y="2026"/>
+<Offset x="-234" y="2050"/>
+<Offset x="-186" y="2074"/>
+<Offset x="-138" y="2095"/>
+<Offset x="-92" y="2115"/>
+<Offset x="-47" y="2133"/>
+<Offset x="0" y="2150"/>
+<Offset x="43" y="2165"/>
+<Offset x="87" y="2177"/>
+<Offset x="130" y="2189"/>
+<Offset x="172" y="2198"/>
+<Offset x="212" y="2206"/>
+<Offset x="252" y="2213"/>
+<Offset x="290" y="2217"/>
+<Offset x="327" y="2219"/>
+<Offset x="364" y="2221"/>
+<Offset x="398" y="2221"/>
+<Offset x="432" y="2219"/>
+<Offset x="463" y="2215"/>
+<Offset x="494" y="2210"/>
+<Offset x="523" y="2203"/>
+<Offset x="550" y="2196"/>
+<Offset x="576" y="2186"/>
+<Offset x="601" y="2175"/>
+<Offset x="623" y="2162"/>
+<Offset x="644" y="2150"/>
+<Offset x="663" y="2134"/>
+<Offset x="681" y="2118"/>
+<Offset x="697" y="2101"/>
+<Offset x="710" y="2083"/>
+<Offset x="723" y="2063"/>
+<Offset x="733" y="2042"/>
+<Offset x="742" y="2021"/>
+<Offset x="748" y="1999"/>
+<Offset x="753" y="1975"/>
+<Offset x="756" y="1950"/>
+<Offset x="757" y="1926"/>
+<Offset x="756" y="1900"/>
+<Offset x="753" y="1873"/>
+<Offset x="749" y="1847"/>
+<Offset x="742" y="1818"/>
+<Offset x="734" y="1791"/>
+<Offset x="723" y="1762"/>
+<Offset x="712" y="1733"/>
+<Offset x="697" y="1704"/>
+<Offset x="682" y="1674"/>
+<Offset x="665" y="1644"/>
+<Offset x="645" y="1615"/>
+<Offset x="624" y="1584"/>
+<Offset x="601" y="1555"/>
+<Offset x="578" y="1524"/>
+<Offset x="551" y="1495"/>
+<Offset x="523" y="1464"/>
+<Offset x="495" y="1435"/>
+<Offset x="463" y="1406"/>
+<Offset x="432" y="1377"/>
+<Offset x="398" y="1347"/>
+<Offset x="362" y="1320"/>
+<Offset x="327" y="1291"/>
+<Offset x="289" y="1265"/>
+<Offset x="250" y="1237"/>
+<Offset x="210" y="1211"/>
+<Offset x="169" y="1186"/>
+<Offset x="127" y="1161"/>
+<Offset x="84" y="1136"/>
+<Offset x="39" y="1113"/>
+<Offset x="-5" y="1091"/>
+<Offset x="-51" y="1069"/>
+<Offset x="-98" y="1048"/>
+<Offset x="-144" y="1028"/>
+<Offset x="-193" y="1009"/>
+<Offset x="-241" y="992"/>
+<Offset x="-289" y="974"/>
+<Offset x="-339" y="958"/>
+<Offset x="-387" y="943"/>
+<Offset x="-438" y="930"/>
+<Offset x="-487" y="917"/>
+<Offset x="-537" y="905"/>
+<Offset x="-587" y="895"/>
+<Offset x="-637" y="885"/>
+<Offset x="-686" y="878"/>
+<Offset x="-736" y="870"/>
+<Offset x="-785" y="865"/>
+<Offset x="-833" y="859"/>
+<Offset x="-882" y="857"/>
+<Offset x="-930" y="854"/>
+<Offset x="-977" y="853"/>
+<Offset x="-1023" y="853"/>
+<Offset x="-1070" y="854"/>
+<Offset x="-1114" y="857"/>
+<Offset x="-1158" y="860"/>
+<Offset x="-1201" y="864"/>
+<Offset x="-1244" y="871"/>
+<Offset x="-1284" y="877"/>
+<Offset x="-1324" y="885"/>
+<Offset x="-1363" y="894"/>
+<Offset x="-1401" y="904"/>
+<Offset x="-1436" y="915"/>
+<Offset x="-1471" y="927"/>
+<Offset x="-1504" y="940"/>
+<Offset x="-1536" y="954"/>
+<Offset x="-1565" y="968"/>
+<Offset x="-1595" y="984"/>
+<Offset x="-1621" y="1000"/>
+<Offset x="-1646" y="1017"/>
+<Offset x="-1669" y="1035"/>
+<Offset x="-1691" y="1054"/>
+<Offset x="-1711" y="1073"/>
+<Offset x="-1728" y="1093"/>
+<Offset x="-1744" y="1113"/>
+<Offset x="-1758" y="1133"/>
+<Offset x="-1770" y="1156"/>
+<Offset x="-1780" y="1177"/>
+<Offset x="-1788" y="1199"/>
+<Offset x="-1794" y="1221"/>
+<Offset x="-1797" y="1244"/>
+<Offset x="-1799" y="1267"/>
+<Offset x="-1799" y="1291"/>
+<Offset x="-1795" y="1313"/>
+<Offset x="-1792" y="1337"/>
+<Offset x="-1784" y="1360"/>
+<Offset x="-54814" y="0"/>
+<Offset x="0" y="-233559"/>
+</Polygon>
+<Polygon x="528831" y="0" style="wall_ps">
+<Offset x="0" y="233559"/>
+<Offset x="-54817" y="0"/>
+<Offset x="-1784" y="-1360"/>
+<Offset x="-1792" y="-1337"/>
+<Offset x="-1796" y="-1313"/>
+<Offset x="-1798" y="-1291"/>
+<Offset x="-1799" y="-1267"/>
+<Offset x="-1797" y="-1244"/>
+<Offset x="-1794" y="-1221"/>
+<Offset x="-1788" y="-1199"/>
+<Offset x="-1780" y="-1177"/>
+<Offset x="-1770" y="-1156"/>
+<Offset x="-1758" y="-1133"/>
+<Offset x="-1744" y="-1113"/>
+<Offset x="-1728" y="-1093"/>
+<Offset x="-1711" y="-1073"/>
+<Offset x="-1691" y="-1054"/>
+<Offset x="-1669" y="-1035"/>
+<Offset x="-1646" y="-1017"/>
+<Offset x="-1621" y="-1000"/>
+<Offset x="-1595" y="-984"/>
+<Offset x="-1566" y="-968"/>
+<Offset x="-1535" y="-954"/>
+<Offset x="-1504" y="-940"/>
+<Offset x="-1471" y="-927"/>
+<Offset x="-1437" y="-915"/>
+<Offset x="-1400" y="-904"/>
+<Offset x="-1363" y="-894"/>
+<Offset x="-1324" y="-885"/>
+<Offset x="-1285" y="-877"/>
+<Offset x="-1243" y="-871"/>
+<Offset x="-1201" y="-864"/>
+<Offset x="-1158" y="-860"/>
+<Offset x="-1115" y="-857"/>
+<Offset x="-1069" y="-854"/>
+<Offset x="-1023" y="-853"/>
+<Offset x="-977" y="-853"/>
+<Offset x="-930" y="-854"/>
+<Offset x="-882" y="-857"/>
+<Offset x="-833" y="-859"/>
+<Offset x="-785" y="-865"/>
+<Offset x="-736" y="-870"/>
+<Offset x="-686" y="-878"/>
+<Offset x="-637" y="-885"/>
+<Offset x="-587" y="-895"/>
+<Offset x="-537" y="-905"/>
+<Offset x="-487" y="-917"/>
+<Offset x="-438" y="-930"/>
+<Offset x="-388" y="-943"/>
+<Offset x="-338" y="-958"/>
+<Offset x="-289" y="-974"/>
+<Offset x="-241" y="-992"/>
+<Offset x="-193" y="-1009"/>
+<Offset x="-144" y="-1028"/>
+<Offset x="-98" y="-1048"/>
+<Offset x="-51" y="-1069"/>
+<Offset x="-5" y="-1091"/>
+<Offset x="39" y="-1113"/>
+<Offset x="84" y="-1136"/>
+<Offset x="127" y="-1161"/>
+<Offset x="169" y="-1186"/>
+<Offset x="210" y="-1211"/>
+<Offset x="250" y="-1237"/>
+<Offset x="289" y="-1265"/>
+<Offset x="326" y="-1291"/>
+<Offset x="363" y="-1320"/>
+<Offset x="398" y="-1347"/>
+<Offset x="432" y="-1377"/>
+<Offset x="463" y="-1406"/>
+<Offset x="495" y="-1435"/>
+<Offset x="523" y="-1464"/>
+<Offset x="551" y="-1495"/>
+<Offset x="577" y="-1524"/>
+<Offset x="602" y="-1555"/>
+<Offset x="624" y="-1584"/>
+<Offset x="645" y="-1615"/>
+<Offset x="665" y="-1644"/>
+<Offset x="682" y="-1674"/>
+<Offset x="697" y="-1704"/>
+<Offset x="712" y="-1733"/>
+<Offset x="723" y="-1762"/>
+<Offset x="734" y="-1791"/>
+<Offset x="742" y="-1818"/>
+<Offset x="749" y="-1847"/>
+<Offset x="753" y="-1873"/>
+<Offset x="756" y="-1900"/>
+<Offset x="757" y="-1926"/>
+<Offset x="756" y="-1950"/>
+<Offset x="753" y="-1975"/>
+<Offset x="748" y="-1999"/>
+<Offset x="742" y="-2021"/>
+<Offset x="733" y="-2042"/>
+<Offset x="722" y="-2063"/>
+<Offset x="711" y="-2083"/>
+<Offset x="697" y="-2101"/>
+<Offset x="680" y="-2118"/>
+<Offset x="664" y="-2134"/>
+<Offset x="644" y="-2150"/>
+<Offset x="623" y="-2162"/>
+<Offset x="601" y="-2175"/>
+<Offset x="576" y="-2186"/>
+<Offset x="550" y="-2196"/>
+<Offset x="523" y="-2203"/>
+<Offset x="494" y="-2210"/>
+<Offset x="463" y="-2215"/>
+<Offset x="432" y="-2219"/>
+<Offset x="398" y="-2221"/>
+<Offset x="363" y="-2221"/>
+<Offset x="328" y="-2219"/>
+<Offset x="290" y="-2217"/>
+<Offset x="252" y="-2213"/>
+<Offset x="212" y="-2206"/>
+<Offset x="172" y="-2198"/>
+<Offset x="130" y="-2189"/>
+<Offset x="87" y="-2177"/>
+<Offset x="43" y="-2165"/>
+<Offset x="0" y="-2150"/>
+<Offset x="-47" y="-2133"/>
+<Offset x="-92" y="-2115"/>
+<Offset x="-139" y="-2095"/>
+<Offset x="-186" y="-2074"/>
+<Offset x="-233" y="-2050"/>
+<Offset x="-283" y="-2026"/>
+<Offset x="-330" y="-1998"/>
+<Offset x="-380" y="-1971"/>
+<Offset x="-430" y="-1940"/>
+<Offset x="-478" y="-1909"/>
+<Offset x="-529" y="-1876"/>
+<Offset x="-578" y="-1840"/>
+<Offset x="-628" y="-1805"/>
+<Offset x="-678" y="-1766"/>
+<Offset x="-728" y="-1728"/>
+<Offset x="-777" y="-1686"/>
+<Offset x="-826" y="-1644"/>
+<Offset x="-875" y="-1601"/>
+<Offset x="-924" y="-1555"/>
+<Offset x="-972" y="-1510"/>
+<Offset x="-1020" y="-1462"/>
+<Offset x="-1067" y="-1413"/>
+<Offset x="-1113" y="-1364"/>
+<Offset x="-1160" y="-1312"/>
+<Offset x="-1204" y="-1261"/>
+<Offset x="-1249" y="-1208"/>
+<Offset x="-1293" y="-1153"/>
+<Offset x="-1335" y="-1100"/>
+<Offset x="-1378" y="-1043"/>
+<Offset x="-1418" y="-988"/>
+<Offset x="-1458" y="-930"/>
+<Offset x="-1497" y="-873"/>
+<Offset x="-1534" y="-815"/>
+<Offset x="-1572" y="-756"/>
+<Offset x="-1606" y="-697"/>
+<Offset x="-1641" y="-637"/>
+<Offset x="-1674" y="-578"/>
+<Offset x="-1705" y="-518"/>
+<Offset x="-1736" y="-458"/>
+<Offset x="-1765" y="-398"/>
+<Offset x="-1793" y="-338"/>
+<Offset x="-1819" y="-278"/>
+<Offset x="-1844" y="-218"/>
+<Offset x="-1868" y="-158"/>
+<Offset x="-1889" y="-99"/>
+<Offset x="-1910" y="-39"/>
+<Offset x="-1930" y="18"/>
+<Offset x="-1947" y="77"/>
+<Offset x="-1963" y="135"/>
+<Offset x="-1978" y="191"/>
+<Offset x="-1992" y="248"/>
+<Offset x="-2003" y="303"/>
+<Offset x="-2013" y="357"/>
+<Offset x="-2022" y="411"/>
+<Offset x="-2030" y="464"/>
+<Offset x="-2036" y="516"/>
+<Offset x="-2040" y="566"/>
+<Offset x="-2043" y="615"/>
+<Offset x="-2045" y="664"/>
+<Offset x="-2045" y="710"/>
+<Offset x="-2044" y="756"/>
+<Offset x="-2041" y="800"/>
+<Offset x="-2038" y="842"/>
+<Offset x="-2033" y="884"/>
+<Offset x="-2026" y="923"/>
+<Offset x="-2019" y="961"/>
+<Offset x="-2010" y="997"/>
+<Offset x="-2000" y="1032"/>
+<Offset x="-1988" y="1065"/>
+<Offset x="-1977" y="1096"/>
+<Offset x="-1964" y="1125"/>
+<Offset x="-1949" y="1153"/>
+<Offset x="-1934" y="1178"/>
+<Offset x="-1918" y="1202"/>
+<Offset x="-1901" y="1224"/>
+<Offset x="-1883" y="1243"/>
+<Offset x="-1864" y="1261"/>
+<Offset x="-1845" y="1277"/>
+<Offset x="-1825" y="1290"/>
+<Offset x="-1804" y="1302"/>
+<Offset x="-1783" y="1312"/>
+<Offset x="-1761" y="1319"/>
+<Offset x="-1739" y="1325"/>
+<Offset x="-1716" y="1328"/>
+<Offset x="-1693" y="1330"/>
+<Offset x="-1669" y="1329"/>
+<Offset x="-1646" y="1327"/>
+<Offset x="-1621" y="1321"/>
+<Offset x="-1598" y="1315"/>
+<Offset x="-1573" y="1306"/>
+<Offset x="-1549" y="1296"/>
+<Offset x="-1525" y="1282"/>
+<Offset x="-1500" y="1268"/>
+<Offset x="-1476" y="1251"/>
+<Offset x="-1452" y="1233"/>
+<Offset x="-1429" y="1212"/>
+<Offset x="-1405" y="1190"/>
+<Offset x="-1381" y="1166"/>
+<Offset x="-1359" y="1140"/>
+<Offset x="-1336" y="1113"/>
+<Offset x="-1314" y="1083"/>
+<Offset x="-1292" y="1052"/>
+<Offset x="-1272" y="1020"/>
+<Offset x="-1251" y="986"/>
+<Offset x="-1231" y="951"/>
+<Offset x="-1212" y="913"/>
+<Offset x="-1194" y="876"/>
+<Offset x="-1176" y="835"/>
+<Offset x="-1158" y="795"/>
+<Offset x="-1143" y="753"/>
+<Offset x="-1128" y="710"/>
+<Offset x="-1113" y="665"/>
+<Offset x="-1099" y="620"/>
+<Offset x="-1087" y="575"/>
+<Offset x="-1076" y="527"/>
+<Offset x="-1064" y="479"/>
+<Offset x="-1056" y="431"/>
+<Offset x="-1046" y="382"/>
+<Offset x="-1039" y="331"/>
+<Offset x="-1032" y="282"/>
+<Offset x="-1027" y="231"/>
+<Offset x="-1023" y="180"/>
+<Offset x="-1019" y="129"/>
+<Offset x="-1017" y="77"/>
+<Offset x="-1016" y="26"/>
+<Offset x="0" y="-78359"/>
+<Offset x="264417" y="0"/>
+</Polygon>
+<Polygon x="406814" y="233559" style="hub_ps">
+<Offset x="1777" y="944"/>
+<Offset x="1768" y="967"/>
+<Offset x="1759" y="990"/>
+<Offset x="1745" y="1013"/>
+<Offset x="1731" y="1035"/>
+<Offset x="1715" y="1059"/>
+<Offset x="1696" y="1080"/>
+<Offset x="1674" y="1102"/>
+<Offset x="1652" y="1123"/>
+<Offset x="1627" y="1144"/>
+<Offset x="1600" y="1165"/>
+<Offset x="1571" y="1184"/>
+<Offset x="1540" y="1204"/>
+<Offset x="1507" y="1222"/>
+<Offset x="1473" y="1239"/>
+<Offset x="1436" y="1257"/>
+<Offset x="1398" y="1273"/>
+<Offset x="1357" y="1289"/>
+<Offset x="1316" y="1303"/>
+<Offset x="1273" y="1317"/>
+<Offset x="1228" y="1329"/>
+<Offset x="1181" y="1341"/>
+<Offset x="1132" y="1352"/>
+<Offset x="1084" y="1362"/>
+<Offset x="1032" y="1370"/>
+<Offset x="980" y="1378"/>
+<Offset x="927" y="1384"/>
+<Offset x="872" y="1390"/>
+<Offset x="816" y="1393"/>
+<Offset x="760" y="1396"/>
+<Offset x="701" y="1398"/>
+<Offset x="642" y="1399"/>
+<Offset x="583" y="1398"/>
+<Offset x="523" y="1395"/>
+<Offset x="461" y="1393"/>
+<Offset x="399" y="1388"/>
+<Offset x="337" y="1382"/>
+<Offset x="273" y="1375"/>
+<Offset x="211" y="1366"/>
+<Offset x="147" y="1357"/>
+<Offset x="82" y="1346"/>
+<Offset x="19" y="1334"/>
+<Offset x="-46" y="1320"/>
+<Offset x="-110" y="1306"/>
+<Offset x="-174" y="1290"/>
+<Offset x="-238" y="1273"/>
+<Offset x="-303" y="1255"/>
+<Offset x="-366" y="1235"/>
+<Offset x="-430" y="1214"/>
+<Offset x="-492" y="1193"/>
+<Offset x="-556" y="1170"/>
+<Offset x="-617" y="1146"/>
+<Offset x="-678" y="1121"/>
+<Offset x="-740" y="1095"/>
+<Offset x="-799" y="1068"/>
+<Offset x="-858" y="1041"/>
+<Offset x="-916" y="1011"/>
+<Offset x="-974" y="982"/>
+<Offset x="-1030" y="952"/>
+<Offset x="-1084" y="920"/>
+<Offset x="-1139" y="888"/>
+<Offset x="-1191" y="855"/>
+<Offset x="-1243" y="822"/>
+<Offset x="-1293" y="789"/>
+<Offset x="-1342" y="753"/>
+<Offset x="-1389" y="719"/>
+<Offset x="-1435" y="684"/>
+<Offset x="-1480" y="647"/>
+<Offset x="-1522" y="612"/>
+<Offset x="-1563" y="575"/>
+<Offset x="-1603" y="538"/>
+<Offset x="-1641" y="502"/>
+<Offset x="-1677" y="465"/>
+<Offset x="-1711" y="428"/>
+<Offset x="-1743" y="391"/>
+<Offset x="-1775" y="354"/>
+<Offset x="-1804" y="317"/>
+<Offset x="-1830" y="281"/>
+<Offset x="-1856" y="244"/>
+<Offset x="-1879" y="208"/>
+<Offset x="-1901" y="173"/>
+<Offset x="-1920" y="137"/>
+<Offset x="-1938" y="103"/>
+<Offset x="-1953" y="68"/>
+<Offset x="-1967" y="35"/>
+<Offset x="-1979" y="2"/>
+<Offset x="-1988" y="-31"/>
+<Offset x="-1997" y="-62"/>
+<Offset x="-2003" y="-93"/>
+<Offset x="-2006" y="-122"/>
+<Offset x="-2009" y="-152"/>
+<Offset x="-2010" y="-180"/>
+<Offset x="-2007" y="-206"/>
+<Offset x="-2005" y="-233"/>
+<Offset x="-1999" y="-257"/>
+<Offset x="-1992" y="-281"/>
+<Offset x="-1983" y="-304"/>
+<Offset x="-1973" y="-324"/>
+<Offset x="-1961" y="-345"/>
+<Offset x="-1947" y="-363"/>
+<Offset x="-1931" y="-380"/>
+<Offset x="-1914" y="-396"/>
+<Offset x="-1896" y="-411"/>
+<Offset x="-1875" y="-423"/>
+<Offset x="-1854" y="-435"/>
+<Offset x="-1831" y="-445"/>
+<Offset x="-1807" y="-453"/>
+<Offset x="-1780" y="-461"/>
+<Offset x="-1754" y="-465"/>
+<Offset x="-1726" y="-469"/>
+<Offset x="-1696" y="-471"/>
+<Offset x="-1666" y="-472"/>
+<Offset x="-1634" y="-470"/>
+<Offset x="-1602" y="-468"/>
+<Offset x="-1568" y="-463"/>
+<Offset x="-1535" y="-457"/>
+<Offset x="-1499" y="-449"/>
+<Offset x="-1463" y="-440"/>
+<Offset x="-1427" y="-429"/>
+<Offset x="-1390" y="-416"/>
+<Offset x="-1352" y="-401"/>
+<Offset x="-1314" y="-386"/>
+<Offset x="-1276" y="-368"/>
+<Offset x="-1237" y="-349"/>
+<Offset x="-1197" y="-329"/>
+<Offset x="-1158" y="-306"/>
+<Offset x="-1119" y="-283"/>
+<Offset x="-1079" y="-257"/>
+<Offset x="-1039" y="-230"/>
+<Offset x="-1000" y="-203"/>
+<Offset x="-960" y="-173"/>
+<Offset x="-920" y="-142"/>
+<Offset x="-882" y="-110"/>
+<Offset x="-842" y="-77"/>
+<Offset x="-804" y="-42"/>
+<Offset x="-766" y="-6"/>
+<Offset x="-729" y="30"/>
+<Offset x="-691" y="69"/>
+<Offset x="-654" y="108"/>
+<Offset x="-619" y="148"/>
+<Offset x="-583" y="188"/>
+<Offset x="-549" y="231"/>
+<Offset x="-515" y="273"/>
+<Offset x="-482" y="317"/>
+<Offset x="-450" y="360"/>
+<Offset x="-419" y="406"/>
+<Offset x="-389" y="450"/>
+<Offset x="-360" y="497"/>
+<Offset x="-331" y="543"/>
+<Offset x="-305" y="589"/>
+<Offset x="-279" y="636"/>
+<Offset x="-254" y="683"/>
+<Offset x="-231" y="730"/>
+<Offset x="-208" y="778"/>
+<Offset x="-188" y="825"/>
+<Offset x="-168" y="872"/>
+<Offset x="-149" y="920"/>
+<Offset x="-132" y="966"/>
+<Offset x="-116" y="1014"/>
+<Offset x="-102" y="1059"/>
+<Offset x="-89" y="1106"/>
+<Offset x="-77" y="1151"/>
+<Offset x="-66" y="1196"/>
+<Offset x="-58" y="1240"/>
+<Offset x="-50" y="1284"/>
+<Offset x="-44" y="1327"/>
+<Offset x="-39" y="1369"/>
+<Offset x="-36" y="1411"/>
+<Offset x="-34" y="1450"/>
+<Offset x="-33" y="1490"/>
+<Offset x="-34" y="1527"/>
+<Offset x="-36" y="1565"/>
+<Offset x="-40" y="1600"/>
+<Offset x="-44" y="1635"/>
+<Offset x="-50" y="1668"/>
+<Offset x="-58" y="1700"/>
+<Offset x="-66" y="1730"/>
+<Offset x="-76" y="1759"/>
+<Offset x="-87" y="1786"/>
+<Offset x="-100" y="1811"/>
+<Offset x="-112" y="1836"/>
+<Offset x="-127" y="1858"/>
+<Offset x="-143" y="1879"/>
+<Offset x="-159" y="1898"/>
+<Offset x="-177" y="1914"/>
+<Offset x="-195" y="1930"/>
+<Offset x="-215" y="1943"/>
+<Offset x="-235" y="1954"/>
+<Offset x="-256" y="1964"/>
+<Offset x="-279" y="1971"/>
+<Offset x="-301" y="1977"/>
+<Offset x="-324" y="1980"/>
+<Offset x="-348" y="1981"/>
+<Offset x="-373" y="1981"/>
+<Offset x="-399" y="1978"/>
+<Offset x="-424" y="1973"/>
+<Offset x="-450" y="1967"/>
+<Offset x="-476" y="1957"/>
+<Offset x="-504" y="1947"/>
+<Offset x="-530" y="1933"/>
+<Offset x="-558" y="1918"/>
+<Offset x="-586" y="1901"/>
+<Offset x="-613" y="1881"/>
+<Offset x="-641" y="1861"/>
+<Offset x="-668" y="1836"/>
+<Offset x="-697" y="1811"/>
+<Offset x="-724" y="1784"/>
+<Offset x="-751" y="1754"/>
+<Offset x="-779" y="1723"/>
+<Offset x="-806" y="1689"/>
+<Offset x="-833" y="1655"/>
+<Offset x="-859" y="1617"/>
+<Offset x="-885" y="1578"/>
+<Offset x="-910" y="1538"/>
+<Offset x="-936" y="1495"/>
+<Offset x="-960" y="1451"/>
+<Offset x="-984" y="1405"/>
+<Offset x="-1008" y="1358"/>
+<Offset x="-1030" y="1310"/>
+<Offset x="-1052" y="1258"/>
+<Offset x="-1073" y="1207"/>
+<Offset x="-1093" y="1154"/>
+<Offset x="-1113" y="1099"/>
+<Offset x="-1132" y="1043"/>
+<Offset x="-1149" y="986"/>
+<Offset x="-1166" y="928"/>
+<Offset x="-1182" y="869"/>
+<Offset x="-1196" y="808"/>
+<Offset x="-1211" y="748"/>
+<Offset x="-1223" y="685"/>
+<Offset x="-1234" y="623"/>
+<Offset x="-1245" y="558"/>
+<Offset x="-1255" y="495"/>
+<Offset x="-1263" y="430"/>
+<Offset x="-1270" y="365"/>
+<Offset x="-1276" y="299"/>
+<Offset x="-1280" y="232"/>
+<Offset x="-1285" y="167"/>
+<Offset x="-1286" y="100"/>
+<Offset x="-1288" y="33"/>
+<Offset x="-1288" y="-33"/>
+<Offset x="-1287" y="-100"/>
+<Offset x="-1284" y="-167"/>
+<Offset x="-1280" y="-232"/>
+<Offset x="-1276" y="-299"/>
+<Offset x="-1270" y="-365"/>
+<Offset x="-1263" y="-430"/>
+<Offset x="-1255" y="-495"/>
+<Offset x="-1245" y="-558"/>
+<Offset x="-1235" y="-623"/>
+<Offset x="-1223" y="-685"/>
+<Offset x="-1210" y="-748"/>
+<Offset x="-1196" y="-808"/>
+<Offset x="-1182" y="-869"/>
+<Offset x="-1166" y="-928"/>
+<Offset x="-1149" y="-986"/>
+<Offset x="-1132" y="-1043"/>
+<Offset x="-1113" y="-1099"/>
+<Offset x="-1093" y="-1154"/>
+<Offset x="-1073" y="-1207"/>
+<Offset x="-1052" y="-1258"/>
+<Offset x="-1030" y="-1310"/>
+<Offset x="-1008" y="-1358"/>
+<Offset x="-984" y="-1405"/>
+<Offset x="-960" y="-1451"/>
+<Offset x="-936" y="-1495"/>
+<Offset x="-910" y="-1538"/>
+<Offset x="-885" y="-1578"/>
+<Offset x="-859" y="-1617"/>
+<Offset x="-833" y="-1655"/>
+<Offset x="-806" y="-1689"/>
+<Offset x="-779" y="-1723"/>
+<Offset x="-751" y="-1754"/>
+<Offset x="-724" y="-1784"/>
+<Offset x="-697" y="-1811"/>
+<Offset x="-669" y="-1836"/>
+<Offset x="-640" y="-1861"/>
+<Offset x="-614" y="-1881"/>
+<Offset x="-585" y="-1901"/>
+<Offset x="-558" y="-1918"/>
+<Offset x="-531" y="-1933"/>
+<Offset x="-503" y="-1947"/>
+<Offset x="-476" y="-1957"/>
+<Offset x="-451" y="-1967"/>
+<Offset x="-423" y="-1973"/>
+<Offset x="-399" y="-1978"/>
+<Offset x="-373" y="-1981"/>
+<Offset x="-348" y="-1981"/>
+<Offset x="-324" y="-1980"/>
+<Offset x="-301" y="-1977"/>
+<Offset x="-279" y="-1971"/>
+<Offset x="-256" y="-1964"/>
+<Offset x="-235" y="-1954"/>
+<Offset x="-215" y="-1943"/>
+<Offset x="-195" y="-1930"/>
+<Offset x="-177" y="-1914"/>
+<Offset x="-159" y="-1898"/>
+<Offset x="-143" y="-1879"/>
+<Offset x="-127" y="-1858"/>
+<Offset x="-112" y="-1836"/>
+<Offset x="-100" y="-1811"/>
+<Offset x="-87" y="-1786"/>
+<Offset x="-76" y="-1759"/>
+<Offset x="-66" y="-1730"/>
+<Offset x="-58" y="-1700"/>
+<Offset x="-50" y="-1668"/>
+<Offset x="-44" y="-1635"/>
+<Offset x="-40" y="-1600"/>
+<Offset x="-36" y="-1565"/>
+<Offset x="-34" y="-1527"/>
+<Offset x="-33" y="-1490"/>
+<Offset x="-34" y="-1450"/>
+<Offset x="-36" y="-1411"/>
+<Offset x="-39" y="-1369"/>
+<Offset x="-44" y="-1327"/>
+<Offset x="-50" y="-1284"/>
+<Offset x="-58" y="-1240"/>
+<Offset x="-66" y="-1196"/>
+<Offset x="-77" y="-1151"/>
+<Offset x="-89" y="-1106"/>
+<Offset x="-102" y="-1059"/>
+<Offset x="-116" y="-1014"/>
+<Offset x="-132" y="-966"/>
+<Offset x="-150" y="-920"/>
+<Offset x="-167" y="-872"/>
+<Offset x="-188" y="-825"/>
+<Offset x="-208" y="-778"/>
+<Offset x="-231" y="-730"/>
+<Offset x="-254" y="-683"/>
+<Offset x="-279" y="-636"/>
+<Offset x="-305" y="-589"/>
+<Offset x="-331" y="-543"/>
+<Offset x="-360" y="-497"/>
+<Offset x="-389" y="-450"/>
+<Offset x="-419" y="-406"/>
+<Offset x="-450" y="-360"/>
+<Offset x="-482" y="-317"/>
+<Offset x="-515" y="-273"/>
+<Offset x="-549" y="-231"/>
+<Offset x="-583" y="-188"/>
+<Offset x="-619" y="-148"/>
+<Offset x="-654" y="-108"/>
+<Offset x="-692" y="-69"/>
+<Offset x="-728" y="-30"/>
+<Offset x="-766" y="6"/>
+<Offset x="-804" y="42"/>
+<Offset x="-842" y="77"/>
+<Offset x="-882" y="110"/>
+<Offset x="-920" y="142"/>
+<Offset x="-960" y="173"/>
+<Offset x="-1000" y="203"/>
+<Offset x="-1039" y="230"/>
+<Offset x="-1079" y="257"/>
+<Offset x="-1119" y="283"/>
+<Offset x="-1158" y="306"/>
+<Offset x="-1197" y="329"/>
+<Offset x="-1237" y="349"/>
+<Offset x="-1276" y="368"/>
+<Offset x="-1314" y="386"/>
+<Offset x="-1352" y="401"/>
+<Offset x="-1390" y="416"/>
+<Offset x="-1427" y="429"/>
+<Offset x="-1463" y="440"/>
+<Offset x="-1499" y="449"/>
+<Offset x="-1535" y="457"/>
+<Offset x="-1568" y="463"/>
+<Offset x="-1602" y="468"/>
+<Offset x="-1634" y="470"/>
+<Offset x="-1666" y="472"/>
+<Offset x="-1696" y="471"/>
+<Offset x="-1726" y="469"/>
+<Offset x="-1754" y="465"/>
+<Offset x="-1780" y="461"/>
+<Offset x="-1807" y="453"/>
+<Offset x="-1831" y="445"/>
+<Offset x="-1854" y="435"/>
+<Offset x="-1875" y="423"/>
+<Offset x="-1896" y="411"/>
+<Offset x="-1914" y="396"/>
+<Offset x="-1931" y="380"/>
+<Offset x="-1947" y="363"/>
+<Offset x="-1961" y="345"/>
+<Offset x="-1973" y="324"/>
+<Offset x="-1983" y="304"/>
+<Offset x="-1992" y="281"/>
+<Offset x="-1999" y="257"/>
+<Offset x="-2005" y="233"/>
+<Offset x="-2007" y="206"/>
+<Offset x="-2010" y="180"/>
+<Offset x="-2009" y="152"/>
+<Offset x="-2006" y="122"/>
+<Offset x="-2003" y="93"/>
+<Offset x="-1997" y="62"/>
+<Offset x="-1988" y="31"/>
+<Offset x="-1979" y="-2"/>
+<Offset x="-1967" y="-35"/>
+<Offset x="-1954" y="-68"/>
+<Offset x="-1937" y="-103"/>
+<Offset x="-1920" y="-137"/>
+<Offset x="-1901" y="-173"/>
+<Offset x="-1879" y="-208"/>
+<Offset x="-1856" y="-244"/>
+<Offset x="-1831" y="-281"/>
+<Offset x="-1803" y="-317"/>
+<Offset x="-1775" y="-354"/>
+<Offset x="-1743" y="-391"/>
+<Offset x="-1712" y="-428"/>
+<Offset x="-1676" y="-465"/>
+<Offset x="-1641" y="-502"/>
+<Offset x="-1603" y="-538"/>
+<Offset x="-1563" y="-575"/>
+<Offset x="-1522" y="-612"/>
+<Offset x="-1480" y="-647"/>
+<Offset x="-1435" y="-684"/>
+<Offset x="-1389" y="-719"/>
+<Offset x="-1342" y="-753"/>
+<Offset x="-1293" y="-789"/>
+<Offset x="-1243" y="-822"/>
+<Offset x="-1191" y="-855"/>
+<Offset x="-1139" y="-888"/>
+<Offset x="-1085" y="-920"/>
+<Offset x="-1029" y="-952"/>
+<Offset x="-974" y="-982"/>
+<Offset x="-916" y="-1011"/>
+<Offset x="-858" y="-1041"/>
+<Offset x="-799" y="-1068"/>
+<Offset x="-740" y="-1095"/>
+<Offset x="-678" y="-1121"/>
+<Offset x="-617" y="-1146"/>
+<Offset x="-556" y="-1170"/>
+<Offset x="-492" y="-1193"/>
+<Offset x="-430" y="-1214"/>
+<Offset x="-366" y="-1235"/>
+<Offset x="-303" y="-1255"/>
+<Offset x="-238" y="-1273"/>
+<Offset x="-175" y="-1290"/>
+<Offset x="-110" y="-1306"/>
+<Offset x="-45" y="-1320"/>
+<Offset x="18" y="-1334"/>
+<Offset x="83" y="-1346"/>
+<Offset x="147" y="-1357"/>
+<Offset x="210" y="-1366"/>
+<Offset x="274" y="-1375"/>
+<Offset x="337" y="-1382"/>
+<Offset x="399" y="-1388"/>
+<Offset x="461" y="-1393"/>
+<Offset x="523" y="-1395"/>
+<Offset x="582" y="-1398"/>
+<Offset x="643" y="-1399"/>
+<Offset x="701" y="-1398"/>
+<Offset x="760" y="-1396"/>
+<Offset x="816" y="-1393"/>
+<Offset x="872" y="-1390"/>
+<Offset x="926" y="-1384"/>
+<Offset x="981" y="-1378"/>
+<Offset x="1032" y="-1370"/>
+<Offset x="1083" y="-1362"/>
+<Offset x="1133" y="-1352"/>
+<Offset x="1181" y="-1341"/>
+<Offset x="1228" y="-1329"/>
+<Offset x="1272" y="-1317"/>
+<Offset x="1316" y="-1303"/>
+<Offset x="1358" y="-1289"/>
+<Offset x="1398" y="-1273"/>
+<Offset x="1436" y="-1257"/>
+<Offset x="1473" y="-1239"/>
+<Offset x="1507" y="-1222"/>
+<Offset x="1540" y="-1204"/>
+<Offset x="1571" y="-1184"/>
+<Offset x="1600" y="-1165"/>
+<Offset x="1627" y="-1144"/>
+<Offset x="1652" y="-1123"/>
+<Offset x="1674" y="-1102"/>
+<Offset x="1696" y="-1080"/>
+<Offset x="1714" y="-1059"/>
+<Offset x="1732" y="-1035"/>
+<Offset x="1745" y="-1013"/>
+<Offset x="1759" y="-990"/>
+<Offset x="1768" y="-967"/>
+<Offset x="1777" y="-944"/>
+<Offset x="1783" y="-920"/>
+<Offset x="1787" y="-897"/>
+<Offset x="1788" y="-874"/>
+<Offset x="1789" y="-850"/>
+<Offset x="1786" y="-828"/>
+<Offset x="1781" y="-805"/>
+<Offset x="1775" y="-782"/>
+<Offset x="1767" y="-760"/>
+<Offset x="1755" y="-737"/>
+<Offset x="1743" y="-716"/>
+<Offset x="1728" y="-696"/>
+<Offset x="1711" y="-674"/>
+<Offset x="1692" y="-654"/>
+<Offset x="1672" y="-635"/>
+<Offset x="1649" y="-616"/>
+<Offset x="1625" y="-597"/>
+<Offset x="1599" y="-580"/>
+<Offset x="1571" y="-564"/>
+<Offset x="1541" y="-547"/>
+<Offset x="1510" y="-532"/>
+<Offset x="1476" y="-518"/>
+<Offset x="1443" y="-504"/>
+<Offset x="1406" y="-492"/>
+<Offset x="1369" y="-481"/>
+<Offset x="1330" y="-469"/>
+<Offset x="1290" y="-461"/>
+<Offset x="1248" y="-452"/>
+<Offset x="1206" y="-444"/>
+<Offset x="1162" y="-438"/>
+<Offset x="1117" y="-433"/>
+<Offset x="1071" y="-429"/>
+<Offset x="1024" y="-426"/>
+<Offset x="976" y="-425"/>
+<Offset x="928" y="-423"/>
+<Offset x="878" y="-425"/>
+<Offset x="829" y="-426"/>
+<Offset x="778" y="-429"/>
+<Offset x="726" y="-433"/>
+<Offset x="676" y="-438"/>
+<Offset x="623" y="-446"/>
+<Offset x="571" y="-452"/>
+<Offset x="519" y="-462"/>
+<Offset x="466" y="-472"/>
+<Offset x="414" y="-483"/>
+<Offset x="361" y="-496"/>
+<Offset x="308" y="-509"/>
+<Offset x="256" y="-524"/>
+<Offset x="204" y="-539"/>
+<Offset x="152" y="-557"/>
+<Offset x="101" y="-574"/>
+<Offset x="50" y="-593"/>
+<Offset x="-1" y="-613"/>
+<Offset x="-51" y="-634"/>
+<Offset x="-100" y="-656"/>
+<Offset x="-148" y="-678"/>
+<Offset x="-196" y="-702"/>
+<Offset x="-242" y="-727"/>
+<Offset x="-289" y="-752"/>
+<Offset x="-333" y="-777"/>
+<Offset x="-377" y="-805"/>
+<Offset x="-420" y="-831"/>
+<Offset x="-461" y="-860"/>
+<Offset x="-502" y="-888"/>
+<Offset x="-540" y="-917"/>
+<Offset x="-578" y="-947"/>
+<Offset x="-615" y="-976"/>
+<Offset x="-649" y="-1007"/>
+<Offset x="-682" y="-1037"/>
+<Offset x="-714" y="-1069"/>
+<Offset x="-745" y="-1099"/>
+<Offset x="-773" y="-1131"/>
+<Offset x="-799" y="-1162"/>
+<Offset x="-826" y="-1193"/>
+<Offset x="-848" y="-1224"/>
+<Offset x="-871" y="-1256"/>
+<Offset x="-890" y="-1287"/>
+<Offset x="-909" y="-1318"/>
+<Offset x="-925" y="-1349"/>
+<Offset x="-940" y="-1379"/>
+<Offset x="-952" y="-1409"/>
+<Offset x="-963" y="-1438"/>
+<Offset x="-973" y="-1468"/>
+<Offset x="-979" y="-1496"/>
+<Offset x="-985" y="-1524"/>
+<Offset x="-988" y="-1552"/>
+<Offset x="-989" y="-1578"/>
+<Offset x="-989" y="-1603"/>
+<Offset x="-986" y="-1629"/>
+<Offset x="-983" y="-1653"/>
+<Offset x="-976" y="-1676"/>
+<Offset x="-968" y="-1698"/>
+<Offset x="-959" y="-1719"/>
+<Offset x="-947" y="-1739"/>
+<Offset x="-933" y="-1759"/>
+<Offset x="-919" y="-1776"/>
+<Offset x="-901" y="-1792"/>
+<Offset x="-883" y="-1808"/>
+<Offset x="-862" y="-1822"/>
+<Offset x="-841" y="-1834"/>
+<Offset x="-817" y="-1846"/>
+<Offset x="-792" y="-1855"/>
+<Offset x="-765" y="-1864"/>
+<Offset x="-737" y="-1871"/>
+<Offset x="-707" y="-1876"/>
+<Offset x="-676" y="-1879"/>
+<Offset x="-643" y="-1882"/>
+<Offset x="-610" y="-1883"/>
+<Offset x="-575" y="-1881"/>
+<Offset x="-539" y="-1879"/>
+<Offset x="-501" y="-1875"/>
+<Offset x="-462" y="-1868"/>
+<Offset x="-423" y="-1861"/>
+<Offset x="-383" y="-1852"/>
+<Offset x="-341" y="-1840"/>
+<Offset x="-299" y="-1828"/>
+<Offset x="-255" y="-1813"/>
+<Offset x="-212" y="-1798"/>
+<Offset x="-167" y="-1779"/>
+<Offset x="-122" y="-1759"/>
+<Offset x="-76" y="-1739"/>
+<Offset x="-30" y="-1715"/>
+<Offset x="17" y="-1691"/>
+<Offset x="64" y="-1664"/>
+<Offset x="111" y="-1637"/>
+<Offset x="159" y="-1607"/>
+<Offset x="206" y="-1576"/>
+<Offset x="255" y="-1543"/>
+<Offset x="302" y="-1509"/>
+<Offset x="350" y="-1474"/>
+<Offset x="398" y="-1436"/>
+<Offset x="445" y="-1397"/>
+<Offset x="493" y="-1358"/>
+<Offset x="540" y="-1316"/>
+<Offset x="586" y="-1273"/>
+<Offset x="633" y="-1229"/>
+<Offset x="679" y="-1185"/>
+<Offset x="724" y="-1137"/>
+<Offset x="769" y="-1090"/>
+<Offset x="813" y="-1042"/>
+<Offset x="857" y="-991"/>
+<Offset x="899" y="-942"/>
+<Offset x="941" y="-889"/>
+<Offset x="983" y="-837"/>
+<Offset x="1022" y="-784"/>
+<Offset x="1061" y="-730"/>
+<Offset x="1100" y="-676"/>
+<Offset x="1137" y="-620"/>
+<Offset x="1173" y="-564"/>
+<Offset x="1208" y="-508"/>
+<Offset x="1241" y="-452"/>
+<Offset x="1275" y="-394"/>
+<Offset x="1306" y="-338"/>
+<Offset x="1335" y="-279"/>
+<Offset x="1365" y="-222"/>
+<Offset x="1392" y="-165"/>
+<Offset x="1419" y="-107"/>
+<Offset x="1443" y="-49"/>
+<Offset x="1467" y="8"/>
+<Offset x="1489" y="66"/>
+<Offset x="1509" y="122"/>
+<Offset x="1529" y="179"/>
+<Offset x="1546" y="235"/>
+<Offset x="1563" y="291"/>
+<Offset x="1577" y="345"/>
+<Offset x="1591" y="400"/>
+<Offset x="1603" y="454"/>
+<Offset x="1613" y="506"/>
+<Offset x="1622" y="559"/>
+<Offset x="1630" y="610"/>
+<Offset x="1636" y="659"/>
+<Offset x="1640" y="709"/>
+<Offset x="1644" y="757"/>
+<Offset x="1646" y="803"/>
+<Offset x="1646" y="849"/>
+<Offset x="1645" y="893"/>
+<Offset x="1642" y="936"/>
+<Offset x="1640" y="977"/>
+<Offset x="1634" y="1018"/>
+<Offset x="1628" y="1056"/>
+<Offset x="1620" y="1093"/>
+<Offset x="1612" y="1128"/>
+<Offset x="1602" y="1161"/>
+<Offset x="1591" y="1194"/>
+<Offset x="1579" y="1224"/>
+<Offset x="1565" y="1252"/>
+<Offset x="1552" y="1279"/>
+<Offset x="1536" y="1303"/>
+<Offset x="1520" y="1327"/>
+<Offset x="1502" y="1347"/>
+<Offset x="1485" y="1366"/>
+<Offset x="1466" y="1384"/>
+<Offset x="1447" y="1398"/>
+<Offset x="1426" y="1411"/>
+<Offset x="1405" y="1422"/>
+<Offset x="1384" y="1431"/>
+<Offset x="1362" y="1439"/>
+<Offset x="1339" y="1442"/>
+<Offset x="1316" y="1446"/>
+<Offset x="1292" y="1446"/>
+<Offset x="1268" y="1445"/>
+<Offset x="1244" y="1442"/>
+<Offset x="1220" y="1436"/>
+<Offset x="1195" y="1429"/>
+<Offset x="1170" y="1419"/>
+<Offset x="1145" y="1407"/>
+<Offset x="1121" y="1394"/>
+<Offset x="1095" y="1378"/>
+<Offset x="1071" y="1361"/>
+<Offset x="1045" y="1341"/>
+<Offset x="1021" y="1320"/>
+<Offset x="997" y="1296"/>
+<Offset x="973" y="1272"/>
+<Offset x="948" y="1244"/>
+<Offset x="926" y="1216"/>
+<Offset x="902" y="1186"/>
+<Offset x="880" y="1153"/>
+<Offset x="858" y="1120"/>
+<Offset x="836" y="1085"/>
+<Offset x="816" y="1047"/>
+<Offset x="795" y="1010"/>
+<Offset x="776" y="969"/>
+<Offset x="757" y="929"/>
+<Offset x="739" y="886"/>
+<Offset x="722" y="842"/>
+<Offset x="705" y="797"/>
+<Offset x="689" y="752"/>
+<Offset x="675" y="704"/>
+<Offset x="662" y="656"/>
+<Offset x="648" y="608"/>
+<Offset x="637" y="557"/>
+<Offset x="625" y="506"/>
+<Offset x="616" y="456"/>
+<Offset x="608" y="403"/>
+<Offset x="599" y="351"/>
+<Offset x="593" y="297"/>
+<Offset x="587" y="244"/>
+<Offset x="583" y="190"/>
+<Offset x="580" y="136"/>
+<Offset x="577" y="82"/>
+<Offset x="576" y="27"/>
+<Offset x="576" y="-27"/>
+<Offset x="577" y="-82"/>
+<Offset x="580" y="-136"/>
+<Offset x="583" y="-190"/>
+<Offset x="587" y="-244"/>
+<Offset x="593" y="-297"/>
+<Offset x="599" y="-351"/>
+<Offset x="608" y="-403"/>
+<Offset x="615" y="-456"/>
+<Offset x="626" y="-506"/>
+<Offset x="637" y="-557"/>
+<Offset x="648" y="-608"/>
+<Offset x="661" y="-656"/>
+<Offset x="675" y="-704"/>
+<Offset x="690" y="-752"/>
+<Offset x="705" y="-797"/>
+<Offset x="722" y="-842"/>
+<Offset x="739" y="-886"/>
+<Offset x="757" y="-929"/>
+<Offset x="776" y="-969"/>
+<Offset x="795" y="-1010"/>
+<Offset x="815" y="-1047"/>
+<Offset x="837" y="-1085"/>
+<Offset x="858" y="-1120"/>
+<Offset x="880" y="-1153"/>
+<Offset x="902" y="-1186"/>
+<Offset x="925" y="-1216"/>
+<Offset x="949" y="-1244"/>
+<Offset x="973" y="-1272"/>
+<Offset x="997" y="-1296"/>
+<Offset x="1021" y="-1320"/>
+<Offset x="1045" y="-1341"/>
+<Offset x="1071" y="-1361"/>
+<Offset x="1095" y="-1378"/>
+<Offset x="1120" y="-1394"/>
+<Offset x="1146" y="-1407"/>
+<Offset x="1170" y="-1419"/>
+<Offset x="1195" y="-1429"/>
+<Offset x="1220" y="-1436"/>
+<Offset x="1244" y="-1442"/>
+<Offset x="1268" y="-1445"/>
+<Offset x="1292" y="-1446"/>
+<Offset x="1316" y="-1446"/>
+<Offset x="1339" y="-1442"/>
+<Offset x="1362" y="-1439"/>
+<Offset x="1383" y="-1431"/>
+<Offset x="1406" y="-1422"/>
+<Offset x="1426" y="-1411"/>
+<Offset x="1446" y="-1398"/>
+<Offset x="1467" y="-1384"/>
+<Offset x="1484" y="-1366"/>
+<Offset x="1503" y="-1347"/>
+<Offset x="1520" y="-1327"/>
+<Offset x="1536" y="-1303"/>
+<Offset x="1552" y="-1279"/>
+<Offset x="1565" y="-1252"/>
+<Offset x="1579" y="-1224"/>
+<Offset x="1591" y="-1194"/>
+<Offset x="1602" y="-1161"/>
+<Offset x="1612" y="-1128"/>
+<Offset x="1620" y="-1093"/>
+<Offset x="1628" y="-1056"/>
+<Offset x="1634" y="-1018"/>
+<Offset x="1639" y="-977"/>
+<Offset x="1643" y="-936"/>
+<Offset x="1645" y="-893"/>
+<Offset x="1646" y="-849"/>
+<Offset x="1646" y="-803"/>
+<Offset x="1644" y="-757"/>
+<Offset x="1640" y="-709"/>
+<Offset x="1636" y="-659"/>
+<Offset x="1630" y="-610"/>
+<Offset x="1622" y="-559"/>
+<Offset x="1613" y="-506"/>
+<Offset x="1603" y="-454"/>
+<Offset x="1591" y="-400"/>
+<Offset x="1577" y="-345"/>
+<Offset x="1563" y="-291"/>
+<Offset x="1546" y="-235"/>
+<Offset x="1529" y="-179"/>
+<Offset x="1509" y="-122"/>
+<Offset x="1489" y="-66"/>
+<Offset x="1467" y="-8"/>
+<Offset x="1443" y="49"/>
+<Offset x="1418" y="107"/>
+<Offset x="1393" y="165"/>
+<Offset x="1364" y="222"/>
+<Offset x="1336" y="279"/>
+<Offset x="1306" y="338"/>
+<Offset x="1274" y="394"/>
+<Offset x="1242" y="452"/>
+<Offset x="1208" y="508"/>
+<Offset x="1173" y="564"/>
+<Offset x="1137" y="620"/>
+<Offset x="1100" y="676"/>
+<Offset x="1061" y="730"/>
+<Offset x="1022" y="784"/>
+<Offset x="983" y="837"/>
+<Offset x="941" y="889"/>
+<Offset x="899" y="942"/>
+<Offset x="856" y="991"/>
+<Offset x="814" y="1042"/>
+<Offset x="768" y="1090"/>
+<Offset x="725" y="1137"/>
+<Offset x="679" y="1185"/>
+<Offset x="632" y="1229"/>
+<Offset x="587" y="1273"/>
+<Offset x="540" y="1316"/>
+<Offset x="493" y="1358"/>
+<Offset x="445" y="1397"/>
+<Offset x="398" y="1436"/>
+<Offset x="350" y="1474"/>
+<Offset x="302" y="1509"/>
+<Offset x="255" y="1543"/>
+<Offset x="206" y="1576"/>
+<Offset x="159" y="1607"/>
+<Offset x="111" y="1637"/>
+<Offset x="64" y="1664"/>
+<Offset x="17" y="1691"/>
+<Offset x="-30" y="1715"/>
+<Offset x="-76" y="1739"/>
+<Offset x="-122" y="1759"/>
+<Offset x="-167" y="1779"/>
+<Offset x="-212" y="1798"/>
+<Offset x="-255" y="1813"/>
+<Offset x="-299" y="1828"/>
+<Offset x="-341" y="1840"/>
+<Offset x="-383" y="1852"/>
+<Offset x="-423" y="1861"/>
+<Offset x="-462" y="1868"/>
+<Offset x="-502" y="1875"/>
+<Offset x="-538" y="1879"/>
+<Offset x="-575" y="1881"/>
+<Offset x="-610" y="1883"/>
+<Offset x="-643" y="1882"/>
+<Offset x="-676" y="1879"/>
+<Offset x="-708" y="1876"/>
+<Offset x="-736" y="1871"/>
+<Offset x="-765" y="1864"/>
+<Offset x="-792" y="1855"/>
+<Offset x="-817" y="1846"/>
+<Offset x="-841" y="1834"/>
+<Offset x="-862" y="1822"/>
+<Offset x="-883" y="1808"/>
+<Offset x="-901" y="1792"/>
+<Offset x="-919" y="1776"/>
+<Offset x="-933" y="1759"/>
+<Offset x="-947" y="1739"/>
+<Offset x="-959" y="1719"/>
+<Offset x="-968" y="1698"/>
+<Offset x="-976" y="1676"/>
+<Offset x="-983" y="1653"/>
+<Offset x="-986" y="1629"/>
+<Offset x="-989" y="1603"/>
+<Offset x="-989" y="1578"/>
+<Offset x="-988" y="1552"/>
+<Offset x="-985" y="1524"/>
+<Offset x="-979" y="1496"/>
+<Offset x="-973" y="1468"/>
+<Offset x="-963" y="1438"/>
+<Offset x="-952" y="1409"/>
+<Offset x="-940" y="1379"/>
+<Offset x="-925" y="1349"/>
+<Offset x="-909" y="1318"/>
+<Offset x="-890" y="1287"/>
+<Offset x="-871" y="1256"/>
+<Offset x="-849" y="1224"/>
+<Offset x="-825" y="1193"/>
+<Offset x="-800" y="1162"/>
+<Offset x="-773" y="1131"/>
+<Offset x="-744" y="1099"/>
+<Offset x="-714" y="1069"/>
+<Offset x="-682" y="1037"/>
+<Offset x="-650" y="1007"/>
+<Offset x="-614" y="976"/>
+<Offset x="-578" y="947"/>
+<Offset x="-540" y="917"/>
+<Offset x="-502" y="888"/>
+<Offset x="-461" y="860"/>
+<Offset x="-420" y="831"/>
+<Offset x="-377" y="805"/>
+<Offset x="-333" y="777"/>
+<Offset x="-289" y="752"/>
+<Offset x="-242" y="727"/>
+<Offset x="-196" y="702"/>
+<Offset x="-149" y="678"/>
+<Offset x="-99" y="656"/>
+<Offset x="-51" y="634"/>
+<Offset x="-1" y="613"/>
+<Offset x="50" y="593"/>
+<Offset x="101" y="574"/>
+<Offset x="152" y="557"/>
+<Offset x="204" y="539"/>
+<Offset x="256" y="524"/>
+<Offset x="308" y="509"/>
+<Offset x="361" y="496"/>
+<Offset x="414" y="483"/>
+<Offset x="466" y="472"/>
+<Offset x="519" y="462"/>
+<Offset x="571" y="452"/>
+<Offset x="623" y="446"/>
+<Offset x="675" y="438"/>
+<Offset x="727" y="433"/>
+<Offset x="778" y="429"/>
+<Offset x="828" y="426"/>
+<Offset x="879" y="425"/>
+<Offset x="928" y="423"/>
+<Offset x="976" y="425"/>
+<Offset x="1024" y="426"/>
+<Offset x="1071" y="429"/>
+<Offset x="1117" y="433"/>
+<Offset x="1162" y="438"/>
+<Offset x="1205" y="444"/>
+<Offset x="1249" y="452"/>
+<Offset x="1290" y="461"/>
+<Offset x="1330" y="469"/>
+<Offset x="1369" y="481"/>
+<Offset x="1406" y="492"/>
+<Offset x="1442" y="504"/>
+<Offset x="1477" y="518"/>
+<Offset x="1510" y="532"/>
+<Offset x="1541" y="547"/>
+<Offset x="1571" y="564"/>
+<Offset x="1599" y="580"/>
+<Offset x="1625" y="597"/>
+<Offset x="1649" y="616"/>
+<Offset x="1672" y="635"/>
+<Offset x="1692" y="654"/>
+<Offset x="1711" y="674"/>
+<Offset x="1728" y="696"/>
+<Offset x="1743" y="716"/>
+<Offset x="1755" y="737"/>
+<Offset x="1767" y="760"/>
+<Offset x="1774" y="782"/>
+<Offset x="1782" y="805"/>
+<Offset x="1786" y="828"/>
+<Offset x="1788" y="850"/>
+<Offset x="1789" y="874"/>
+<Offset x="1787" y="897"/>
+<Offset x="1783" y="920"/>
+</Polygon>
+<Polygon x="499214" y="296702" style="gate_ps">
+<Offset x="2640" y="-1179"/>
+<Offset x="19800" y="1259"/>
+<Offset x="-243" y="3832"/>
+<Offset x="-19800" y="-1259"/>
+<Offset x="-2470" y="-1503"/>
+<Offset x="73" y="-1150"/>
+</Polygon>
+<Polygon x="471038" y="296065" style="gate_ps">
+<Offset x="-2640" y="1179"/>
+<Offset x="-21078" y="-1340"/>
+<Offset x="244" y="-3832"/>
+<Offset x="21077" y="1340"/>
+<Offset x="2470" y="1504"/>
+<Offset x="-73" y="1149"/>
+</Polygon>
+<Polygon x="345679" y="343259" style="gate_ps">
+<Offset x="1558" y="2435"/>
+<Offset x="2417" y="28056"/>
+<Offset x="-3826" y="330"/>
+<Offset x="-2416" y="-28057"/>
+<Offset x="1119" y="-2665"/>
+<Offset x="1148" y="-99"/>
+</Polygon>
+<Polygon x="342115" y="315301" style="gate_ps">
+<Offset x="-1559" y="-2435"/>
+<Offset x="-714" y="-8289"/>
+<Offset x="3826" y="-330"/>
+<Offset x="714" y="8290"/>
+<Offset x="-1119" y="2666"/>
+<Offset x="-1148" y="98"/>
+</Polygon>
+<Polygon x="276919" y="476380" style="gate_ps">
+<Offset x="1937" y="2146"/>
+<Offset x="4921" y="19220"/>
+<Offset x="-3720" y="953"/>
+<Offset x="-4921" y="-19220"/>
+<Offset x="667" y="-2813"/>
+<Offset x="1116" y="-286"/>
+</Polygon>
+<Polygon x="268817" y="449386" style="gate_ps">
+<Offset x="-1937" y="-2147"/>
+<Offset x="-5239" y="-20460"/>
+<Offset x="3720" y="-952"/>
+<Offset x="5239" y="20460"/>
+<Offset x="-667" y="2813"/>
+<Offset x="-1116" y="286"/>
+</Polygon>
+<Polygon x="185196" y="344746" style="gate_ps">
+<Offset x="-1835" y="2235"/>
+<Offset x="-25936" y="10967"/>
+<Offset x="-1496" y="-3536"/>
+<Offset x="25937" y="-10968"/>
+<Offset x="2881" y="241"/>
+<Offset x="449" y="1061"/>
+</Polygon>
+<Polygon x="210683" y="332717" style="gate_ps">
+<Offset x="1835" y="-2235"/>
+<Offset x="7663" y="-3241"/>
+<Offset x="1495" y="3537"/>
+<Offset x="-7663" y="3241"/>
+<Offset x="-2881" y="-241"/>
+<Offset x="-449" y="-1061"/>
+</Polygon>
+<Polygon x="37342" y="320488" style="gate_ps">
+<Offset x="-1443" y="2505"/>
+<Offset x="-16758" y="10620"/>
+<Offset x="-2056" y="-3243"/>
+<Offset x="16759" y="-10620"/>
+<Offset x="2881" y="-235"/>
+<Offset x="617" y="973"/>
+</Polygon>
+<Polygon x="60512" y="304441" style="gate_ps">
+<Offset x="1442" y="-2505"/>
+<Offset x="17840" y="-11305"/>
+<Offset x="2055" y="3243"/>
+<Offset x="-17839" y="11305"/>
+<Offset x="-2882" y="235"/>
+<Offset x="-616" y="-973"/>
+</Polygon>
+<Polygon x="134190" y="192577" style="gate_ps">
+<Offset x="-2693" y="-1054"/>
+<Offset x="-18446" y="-21278"/>
+<Offset x="2902" y="-2515"/>
+<Offset x="18446" y="21277"/>
+<Offset x="661" y="2815"/>
+<Offset x="-870" y="755"/>
+</Polygon>
+<Polygon x="153506" y="213100" style="gate_ps">
+<Offset x="2692" y="1054"/>
+<Offset x="5450" y="6286"/>
+<Offset x="-2901" y="2516"/>
+<Offset x="-5450" y="-6287"/>
+<Offset x="-662" y="-2815"/>
+<Offset x="871" y="-754"/>
+</Polygon>
+<Polygon x="111571" y="44464" style="gate_ps">
+<Offset x="-2829" y="-599"/>
+<Offset x="-15279" y="-12656"/>
+<Offset x="2450" y="-2957"/>
+<Offset x="15279" y="12656"/>
+<Offset x="1114" y="2668"/>
+<Offset x="-735" y="888"/>
+</Polygon>
+<Polygon x="133992" y="61540" style="gate_ps">
+<Offset x="2829" y="598"/>
+<Offset x="16264" y="13473"/>
+<Offset x="-2449" y="2957"/>
+<Offset x="-16265" y="-13472"/>
+<Offset x="-1114" y="-2669"/>
+<Offset x="735" y="-887"/>
+</Polygon>
+<Polygon x="263149" y="97044" style="gate_ps">
+<Offset x="170" y="-2886"/>
+<Offset x="14537" y="-24118"/>
+<Offset x="3289" y="1982"/>
+<Offset x="-14537" y="24118"/>
+<Offset x="-2472" y="1499"/>
+<Offset x="-987" y="-595"/>
+</Polygon>
+<Polygon x="249599" y="121757" style="gate_ps">
+<Offset x="-170" y="2886"/>
+<Offset x="-4295" y="7126"/>
+<Offset x="-3289" y="-1982"/>
+<Offset x="4295" y="-7126"/>
+<Offset x="2473" y="-1499"/>
+<Offset x="986" y="595"/>
+</Polygon>
+<Polygon x="397024" y="29763" style="gate_ps">
+<Offset x="-306" y="-2875"/>
+<Offset x="7316" y="-18442"/>
+<Offset x="3569" y="1416"/>
+<Offset x="-7315" y="18442"/>
+<Offset x="-2194" y="1884"/>
+<Offset x="-1070" y="-425"/>
+</Polygon>
+<Polygon x="387711" y="56364" style="gate_ps">
+<Offset x="305" y="2875"/>
+<Offset x="-7787" y="19632"/>
+<Offset x="-3569" y="-1416"/>
+<Offset x="7787" y="-19632"/>
+<Offset x="2193" y="-1884"/>
+<Offset x="1071" y="425"/>
+</Polygon>
+<Polygon x="393857" y="190171" style="gate_ps">
+<Offset x="2797" y="-730"/>
+<Offset x="27430" y="6372"/>
+<Offset x="-869" y="3740"/>
+<Offset x="-27430" y="-6372"/>
+<Offset x="-2189" y="-1888"/>
+<Offset x="261" y="-1122"/>
+</Polygon>
+<Polygon x="366166" y="184921" style="gate_ps">
+<Offset x="-2797" y="730"/>
+<Offset x="-8105" y="-1883"/>
+<Offset x="869" y="-3740"/>
+<Offset x="8104" y="1883"/>
+<Offset x="2190" y="1888"/>
+<Offset x="-261" y="1122"/>
+</Polygon>
+<Polygon x="442043" y="345131" style="wall_ps">
+<Offset x="554" y="3041"/>
+<Offset x="-2804" y="1360"/>
+<Offset x="-2328" y="775"/>
+<Offset x="-2363" y="0"/>
+<Offset x="-2329" y="-775"/>
+<Offset x="-2803" y="-1360"/>
+<Offset x="553" y="-3041"/>
+<Offset x="1695" y="-1958"/>
+<Offset x="393" y="-2647"/>
+<Offset x="2290" y="-1450"/>
+<Offset x="2764" y="0"/>
+<Offset x="2291" y="1450"/>
+<Offset x="393" y="2647"/>
+<Offset x="1694" y="1958"/>
+</Polygon>
+<Polygon x="225357" y="402933" style="wall_ps">
+<Offset x="-2378" y="1886"/>
+<Offset x="-362" y="2572"/>
+<Offset x="-2046" y="2158"/>
+<Offset x="-2857" y="-714"/>
+<Offset x="-1807" y="-1948"/>
+<Offset x="-1864" y="-1538"/>
+<Offset x="-206" y="-2416"/>
+<Offset x="-1237" y="-3112"/>
+<Offset x="2834" y="-1437"/>
+<Offset x="2574" y="-66"/>
+<Offset x="2269" y="-714"/>
+<Offset x="2813" y="277"/>
+<Offset x="1332" y="2470"/>
+<Offset x="935" y="2582"/>
+</Polygon>
+<Polygon x="65665" y="244318" style="wall_ps">
+<Offset x="-15" y="2823"/>
+<Offset x="-2213" y="1753"/>
+<Offset x="-2523" y="356"/>
+<Offset x="-2202" y="-216"/>
+<Offset x="-3492" y="1013"/>
+<Offset x="-540" y="-3269"/>
+<Offset x="-535" y="-2460"/>
+<Offset x="1126" y="-2175"/>
+<Offset x="984" y="-2256"/>
+<Offset x="2096" y="-1868"/>
+<Offset x="2924" y="-216"/>
+<Offset x="1127" y="3237"/>
+<Offset x="2657" y="740"/>
+<Offset x="606" y="2538"/>
+</Polygon>
+<Polygon x="206451" y="69876" style="wall_ps">
+<Offset x="-358" y="2188"/>
+<Offset x="-513" y="2866"/>
+<Offset x="-2724" y="669"/>
+<Offset x="-2768" y="680"/>
+<Offset x="-1420" y="-2789"/>
+<Offset x="-1795" y="-1362"/>
+<Offset x="-1942" y="-2252"/>
+<Offset x="783" y="-2811"/>
+<Offset x="2684" y="-1142"/>
+<Offset x="1895" y="-1555"/>
+<Offset x="2359" y="680"/>
+<Offset x="3198" y="-565"/>
+<Offset x="1402" y="2647"/>
+<Offset x="-801" y="2746"/>
+</Polygon>
+<Polygon x="430035" y="104579" style="wall_ps">
+<Offset x="-242" y="2966"/>
+<Offset x="-3186" y="760"/>
+<Offset x="-1827" y="1289"/>
+<Offset x="-2508" y="962"/>
+<Offset x="-2463" y="-1178"/>
+<Offset x="-1895" y="-2043"/>
+<Offset x="601" y="-2756"/>
+<Offset x="899" y="-2033"/>
+<Offset x="10" y="-3248"/>
+<Offset x="2793" y="-935"/>
+<Offset x="2618" y="962"/>
+<Offset x="2157" y="1046"/>
+<Offset x="1301" y="1966"/>
+<Offset x="1742" y="2242"/>
+</Polygon>
+<Decor>
+<Polygon x="30720" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="37120" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="43520" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="49920" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="30720" y="464640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="56320" y="464640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="30720" y="458240" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="56320" y="458240" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="30720" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="37120" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="43520" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="49920" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="30720" y="445440" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="56320" y="445440" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="30720" y="439040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="56320" y="439040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="30720" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="37120" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="43520" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="49920" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="75520" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="81920" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="88320" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="94720" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="464640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="458240" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="75520" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="81920" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="88320" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="445440" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="439040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="69120" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="75520" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="81920" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="88320" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="94720" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="464640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="458240" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="445440" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="439040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="107520" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="113920" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="120320" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="126720" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="133120" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="145920" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="152320" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="165120" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="171520" y="471040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="464640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="458240" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="451840" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="445440" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="439040" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="158720" y="432640" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="337344" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="343744" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="350144" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="356544" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="356544" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="337344" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="343744" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="350144" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="343744" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="350144" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="330944" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="356544" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="375744" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="382144" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="388544" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="369344" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="394944" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="369344" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="394944" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="369344" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="375744" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="382144" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="388544" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="394944" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="369344" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="394944" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="369344" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="394944" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="369344" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="394944" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="407744" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="414144" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="420544" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="426944" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="433344" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="446144" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="452544" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="458944" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="465344" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="471744" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="484544" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="510144" y="491520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="484544" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="510144" y="485120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="490944" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="503744" y="478720" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="497344" y="472320" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="497344" y="465920" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="497344" y="459520" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+<Polygon x="497344" y="453120" style="text_ps">
+<Offset x="6400" y="0"/>
+<Offset x="0" y="6400"/>
+<Offset x="-6400" y="0"/>
+<Offset x="0" y="-6400"/>
+</Polygon>
+</Decor>
+<Check x="485126" y="296384"/>
+<Check x="343897" y="329280"/>
+<Check x="272868" y="462883"/>
+<Check x="197940" y="338731"/>
+<Check x="48927" y="312465"/>
+<Check x="143848" y="202838"/>
+<Check x="122781" y="53002"/>
+<Check x="256374" y="109401"/>
+<Check x="392367" y="43063"/>
+<Check x="380011" y="187546"/>
+<Base x="486797" y="266022" team="0" dir="22"/>
+<Base x="470069" y="275446" team="0" dir="22"/>
+<Base x="480427" y="256388" team="0" dir="22"/>
+<Base x="465147" y="268013" team="0" dir="22"/>
+<Base x="473103" y="247808" team="0" dir="22"/>
+<Base x="459177" y="261027" team="0" dir="22"/>
+<Base x="465111" y="240124" team="0" dir="22"/>
+<Base x="452410" y="254523" team="0" dir="22"/>
+<Fuel x="271689" y="430904"/>
+<Fuel x="258442" y="141334"/>
+<AsteroidConcentrator x="391953" y="335673"/>
+<AsteroidConcentrator x="206710" y="386412"/>
+<AsteroidConcentrator x="101211" y="225913"/>
+<AsteroidConcentrator x="221253" y="75981"/>
+<AsteroidConcentrator x="400942" y="143817"/>
+</XPilotMap>

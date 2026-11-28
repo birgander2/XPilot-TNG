@@ -37,7 +37,9 @@
  *    with the smallest detour.  Stations on the way are used in passing.
  *  - Defence: enemy shots and ships are part of the flight model, shields
  *    go up against unavoidable hits, rams and hard wall bounces, and the
- *    bot shoots back at players who attacked or pushed it.
+ *    bot shoots back at players who attacked or pushed it.  Deadly
+ *    asteroids are dodged like shots (with their size) and shot at when
+ *    they are on a collision course.
  *  - Learning: per map the bot remembers the fuel and time every course
  *    segment takes and its best lap, in $XDG_DATA_HOME/xpilot-tng/racebot/.
  *    From the second race on its fuel planning is exact, so it makes no
@@ -165,6 +167,7 @@ typedef struct {
     double	x, y, vx, vy, life;
     double	t0;		/* fired at this tick (virtual shots) */
     double	weight;
+    double	r;		/* hit distance to the ship centre (px) */
 } rb_shot_t;
 
 typedef struct {
@@ -1468,7 +1471,7 @@ static double Rb_rollout(const rb_ctx_t *cx, const rb_cand_t *cand, rb_cand_t *r
 	    t1 -= sh->t0;
 	    if (Bot_cpa2(px0, py0, s.x, s.y, sh->x + sh->vx * t0, sh->y + sh->vy * t0,
 			sh->x + sh->vx * t1, sh->y + sh->vy * t1)
-		< sqr(RB_SHIP_R + 4.0 + cx->margin)) {
+		< sqr(sh->r + cx->margin)) {
 		cost += sh->weight * (1.0 - 0.5 * t / RB_NEAR_H);
 		if (fl && fl->shot_t < 0 && sh->t0 == 0.0)
 		    fl->shot_t = t;
@@ -1642,19 +1645,24 @@ static rb_flags_t Rb_fly(player_t *pl, rb_data_t *d, int level, int pit,
     }
     cx.vmax = cx.race ? 80.0 : 22.0;
 
-    /* enemy shots in view */
+    /* enemy shots in view, and rocks that kill on contact */
     cx.nshots = 0;
     for (i = 0; i < NumObjs && cx.nshots < RB_MAX_SHOTS; i++) {
 	object_t *o = Obj[i];
-	double rx, ry, dvx, dvy, tc, dmin;
+	double rx, ry, dvx, dvy, tc, dmin, r = RB_SHIP_R + 4.0, life = o->life;
+	bool rock = (o->type == OBJ_ASTEROID && options.asteroidCollisionMayKill)
+	    || (o->type == OBJ_WRECKAGE && options.wreckageCollisionMayKill);
 
-	if (o->type != OBJ_SHOT && o->type != OBJ_CANNON_SHOT
+	if (rock) {
+	    r = RB_SHIP_R + 4.0 + o->pl_range;
+	    life = 1e9;		/* a rock's life is its strength, not a time */
+	} else if (o->type != OBJ_SHOT && o->type != OBJ_CANNON_SHOT
 	    && o->type != OBJ_TORPEDO && o->type != OBJ_SMART_SHOT
 	    && o->type != OBJ_HEAT_SHOT && o->type != OBJ_MINE)
 	    continue;
-	if (o->id == pl->id
+	if (!rock && (o->id == pl->id
 	    || (options.teamImmunity && o->team == pl->team
-		&& BIT(world->rules->mode, TEAM_PLAY)))
+		&& BIT(world->rules->mode, TEAM_PLAY))))
 	    continue;
 	rx = Bot_wdx(Bot_px(o->pos.cx) - cx.ox);
 	ry = Bot_wdy(Bot_px(o->pos.cy) - cx.oy);
@@ -1665,15 +1673,16 @@ static rb_flags_t Rb_fly(player_t *pl, rb_data_t *d, int level, int pit,
 	tc = -(rx * dvx + ry * dvy) / MAX(dvx * dvx + dvy * dvy, 1e-6);
 	LIMIT(tc, 0.0, (double)RB_NEAR_H);
 	dmin = LENGTH(rx + dvx * tc, ry + dvy * tc);
-	if (dmin > 160.0 + RB_NEAR_H * 2.0 * cx.acc)
+	if (dmin > 160.0 + RB_NEAR_H * 2.0 * cx.acc + (r - RB_SHIP_R - 4.0))
 	    continue;
 	cx.shots[cx.nshots].x = rx;
 	cx.shots[cx.nshots].y = ry;
 	cx.shots[cx.nshots].vx = o->vel.x;
 	cx.shots[cx.nshots].vy = o->vel.y;
-	cx.shots[cx.nshots].life = o->life;
+	cx.shots[cx.nshots].life = life;
 	cx.shots[cx.nshots].t0 = 0.0;
 	cx.shots[cx.nshots].weight = 4e4;
+	cx.shots[cx.nshots].r = r;
 	cx.nshots++;
     }
 
@@ -1731,6 +1740,7 @@ static rb_flags_t Rb_fly(player_t *pl, rb_data_t *d, int level, int pit,
 	    sh->vy = e->vel.y + options.shotSpeed * tsin(e->dir);
 	    sh->life = options.shotLife;
 	    sh->weight = 1.5e3;
+	    sh->r = RB_SHIP_R + 4.0;
 	}
     }
     cx.aim_w = 0.0;
@@ -1903,6 +1913,51 @@ static player_t *Rb_pick_target(player_t *pl, rb_data_t *d)
     return best;
 }
 
+/*
+ * Clear the way: shoot at a rock (asteroid) we are closing in on, when the
+ * shot from our current heading would hit it.  Breaking it up is the
+ * point on asteroid race maps; the pieces are smaller and drift apart.
+ */
+static void Rb_fire_rocks(player_t *pl, rb_data_t *d, int level)
+{
+    double ox = Bot_px(pl->pos.cx), oy = Bot_px(pl->pos.cy), f = level / 100.0;
+    int i, fdir;
+
+    if (!options.asteroidCollisionMayKill)
+	return;
+    fdir = MOD2(pl->dir + (int)(d->aim_off + (d->aim_off < 0 ? -0.5 : 0.5)), RES);
+    for (i = 0; i < NumObjs; i++) {
+	object_t *o = Obj[i];
+	double rx, ry, dvx, dvy, tc, dmin, reach, tof = 0.0, miss;
+
+	if (o->type != OBJ_ASTEROID)
+	    continue;
+	rx = Bot_wdx(Bot_px(o->pos.cx) - ox);
+	ry = Bot_wdy(Bot_px(o->pos.cy) - oy);
+	if (LENGTH(rx, ry) > 600.0)
+	    continue;
+	/* only rocks on a collision course within about two seconds */
+	dvx = o->vel.x - pl->vel.x;
+	dvy = o->vel.y - pl->vel.y;
+	tc = -(rx * dvx + ry * dvy) / MAX(dvx * dvx + dvy * dvy, 1e-6);
+	if (tc < 0.0 || tc > 100.0)
+	    continue;
+	reach = RB_SHIP_R + o->pl_range + 30.0;
+	dmin = LENGTH(rx + dvx * tc, ry + dvy * tc);
+	if (dmin > reach)
+	    continue;
+	miss = Rb_shot_miss(fdir, rx, ry, dvx, dvy, options.shotSpeed,
+			    options.shotLife * 0.9, &tof);
+	if (miss > o->pl_range * (0.5 + 0.4 * f))
+	    continue;
+	if (Rb_segment_clear(ox, oy, ox + rx + o->vel.x * tof, oy + ry + o->vel.y * tof, 1.0) < 1.0)
+	    continue;
+	SET_BIT(pl->used, USES_SHOT);
+	RB_LOG("[racebot] %s fires at an asteroid\n", pl->name);
+	return;
+    }
+}
+
 /* Shoot at a threat when the shot would hit (walls stop shots). */
 static void Rb_fire(player_t *pl, rb_data_t *d, int level)
 {
@@ -1943,6 +1998,7 @@ static void Rb_fire(player_t *pl, rb_data_t *d, int level)
 	RB_LOG("[racebot] %s fires at %s\n", pl->name, e->name);
 	return;
     }
+    Rb_fire_rocks(pl, d, level);
 }
 
 /* ------------------------------------------------------------------------
