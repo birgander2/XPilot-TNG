@@ -151,6 +151,8 @@ void  Fx_render_stars(void);
 bool  Fx_stars_active(void);
 bool  Fx_paint_cannon_wreck(int i, int xoff, int yoff);
 bool  Fx_paint_ball(float sx, float sy, Uint32 rgb);
+bool  Fx_paint_wreck(const SDL_FPoint *pts, int n, float cx, float cy, float radius,
+                     bool deadly, int seed);
 void  Store_terrain_options(void);
 bool  Fx_terrain_paint(int i, int xoff, int yoff, SDL_FColor base);
 bool  Fx_terrain_paint_textured(int i, int xoff, int yoff);

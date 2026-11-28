@@ -184,6 +184,15 @@ Vorschlag für ein erstes Paket: gefüllter Rumpf mit Facetten (1+2) und Triebwe
   (`FX_SMOKE_DUST`) und taumelnde Brocken in der mittleren Farbe der Textur, die anfangs
   noch glühen.
 
+### Wrackteile
+✅ umgesetzt in `src/client/sdl3/sdl3_fx.c` (`Fx_paint_wreck`), Option `fxWreckage`:
+- Die Teile werden gefüllt statt nur umrandet: rot glühend, innen orange-gelb, zum Rand
+  dunkelrot (radiale Verlaufs-Textur auf dem triangulierten Umriss). Tödliche Teile (classic
+  weiß) glühen weißgelb.
+- Der Rand schimmert: Farbe und Helligkeit flackern pro Teil unregelmäßig zwischen Orange und
+  Gelb (zwei inkommensurable Sinusse), dazu ein schwacher Schimmer direkt auf der Kontur.
+  Kein Lichthof. Form, Größe, Drehung und Lebensdauer bleiben wie vom Server.
+
 ### Weitere Ideen
 - **Bloom/Glow für Vektorlinien**: Linien mehrfach breit, additiv, mit wenig Alpha zeichnen.
   Ein erster Versuch als Fullscreen-Bloom (Welt in Render-Target, Helligkeitsschwelle per

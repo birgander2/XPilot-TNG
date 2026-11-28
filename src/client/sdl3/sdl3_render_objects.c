@@ -248,6 +248,10 @@ void Gui_paint_wreck(int x, int y, bool deadly, int wtype, int rot, int size)
         points[cnt].x = (float)(PLAYFIELD_X + WINSCALE(X(x + tx)));
         points[cnt].y = (float)WINSCALE(Y(y + ty));
     }
+    if (Fx_paint_wreck(points, NUM_WRECKAGE_POINTS,
+                       (float)(PLAYFIELD_X + WINSCALE(X(x))), (float)WINSCALE(Y(y)),
+                       10.0f * (float)size / 256.0f * clData.fscale, deadly, wtype * 37 + size))
+        return;
     points[cnt++] = points[0];
 
     color = (deadly) ? WHITE : RED;

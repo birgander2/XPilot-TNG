@@ -35,6 +35,7 @@ static bool   fxWormholes = true;
 static bool   fxTether = true;
 static bool   fxMines = true;
 static bool   fxBall = true;
+static bool   fxWreckage = true;
 static bool   fxStars = true;
 static bool   fxCannons = true;
 static bool   fxNukeFlash = true;
@@ -92,6 +93,10 @@ static xp_option_t fx_options[] = {
     XP_BOOL_OPTION("fxMines", true, &fxMines, NULL,
                    XP_OPTFLAG_CONFIG_FX,
                    "Use 3D-shaded textures for mines (textured objects).\n"),
+    XP_BOOL_OPTION("fxWreckage", true, &fxWreckage, NULL,
+                   XP_OPTFLAG_CONFIG_FX,
+                   "Wreckage as red-hot glowing pieces with a shimmering rim;\n"
+                   "pieces that kill on contact glow white-hot.\n"),
     XP_BOOL_OPTION("fxBall", true, &fxBall, NULL,
                    XP_OPTFLAG_CONFIG_FX,
                    "Ball as a glossy sphere with a soft anti-aliased edge.\n"),
@@ -316,10 +321,12 @@ int Fx_init(void)
 }
 
 static void fx_ball_cleanup(void);
+static void fx_wreck_cleanup(void);
 
 void Fx_cleanup(void)
 {
     fx_ball_cleanup();
+    fx_wreck_cleanup();
     if (fx_atlas) {
         SDL_DestroyTexture(fx_atlas);
         fx_atlas = NULL;
@@ -454,6 +461,121 @@ bool Fx_paint_ball(float sx, float sy, Uint32 rgb)
     SDL_FRect dst = { sx - (float)FX_BALL_TEX * 0.5f, sy - (float)FX_BALL_TEX * 0.5f,
                       (float)FX_BALL_TEX, (float)FX_BALL_TEX };
     SDL_RenderTexture(tng_renderer, tex, NULL, &dst);
+    return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wreckage                                                           */
+/* ------------------------------------------------------------------ */
+
+#define FX_WRECK_TEX    32
+#define FX_WRECK_PTS    32
+
+static SDL_Texture *fx_wreck_tex[2];    /* 0: red-hot, 1: white-hot (deadly) */
+static bool         fx_wreck_failed;
+
+static void fx_wreck_cleanup(void)
+{
+    for (int i = 0; i < 2; i++) {
+        if (fx_wreck_tex[i])
+            SDL_DestroyTexture(fx_wreck_tex[i]);
+        fx_wreck_tex[i] = NULL;
+    }
+    fx_wreck_failed = false;
+}
+
+/* Radial glow: core in the middle, mid at 55 %, edge colour at the rim. */
+static SDL_Texture *fx_wreck_make(const float core[3], const float mid[3], const float edge[3])
+{
+    static Uint8 px[FX_WRECK_TEX * FX_WRECK_TEX * 4];
+    SDL_Texture *tex;
+
+    for (int y = 0; y < FX_WRECK_TEX; y++) {
+        for (int x = 0; x < FX_WRECK_TEX; x++) {
+            float u = ((float)x + 0.5f) / FX_WRECK_TEX * 2.0f - 1.0f;
+            float v = ((float)y + 0.5f) / FX_WRECK_TEX * 2.0f - 1.0f;
+            float r = fx_clamp01(sqrtf(u * u + v * v));
+            Uint8 *o = &px[(y * FX_WRECK_TEX + x) * 4];
+            for (int c = 0; c < 3; c++) {
+                float k = r < 0.55f ? core[c] + (mid[c] - core[c]) * (r / 0.55f)
+                                    : mid[c] + (edge[c] - mid[c]) * ((r - 0.55f) / 0.45f);
+                o[c] = (Uint8)(fx_clamp01(k) * 255.0f + 0.5f);
+            }
+            o[3] = 255;
+        }
+    }
+    tex = SDL_CreateTexture(tng_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
+                            FX_WRECK_TEX, FX_WRECK_TEX);
+    if (tex) {
+        SDL_UpdateTexture(tex, NULL, px, FX_WRECK_TEX * 4);
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+    }
+    return tex;
+}
+
+/*
+ * A piece of wreckage: pts is its screen outline (n unique points), (cx, cy)
+ * its screen centre, radius its screen reach.  Filled red-hot (white-hot
+ * when deadly), with a rim that shimmers; seed varies the flicker between
+ * pieces.  Returns false if the classic outline should be drawn instead.
+ */
+bool Fx_paint_wreck(const SDL_FPoint *pts, int n, float cx, float cy, float radius,
+                    bool deadly, int seed)
+{
+    static const float red[3][3] = {
+        { 1.00f, 0.67f, 0.24f }, { 0.86f, 0.24f, 0.07f }, { 0.51f, 0.07f, 0.02f } };
+    static const float white[3][3] = {
+        { 1.00f, 0.96f, 0.86f }, { 1.00f, 0.75f, 0.35f }, { 0.90f, 0.43f, 0.12f } };
+    SDL_Vertex v[FX_WRECK_PTS];
+    SDL_FPoint loop[FX_WRECK_PTS + 1];
+    int idx[(FX_WRECK_PTS - 2) * 3];
+    const int k = deadly ? 1 : 0;
+
+    if (!fxWreckage || !fx_active() || !tng_renderer || n < 3 || n > FX_WRECK_PTS)
+        return false;
+    if (!fx_wreck_tex[k]) {
+        if (fx_wreck_failed)
+            return false;
+        fx_wreck_tex[k] = deadly ? fx_wreck_make(white[0], white[1], white[2])
+                                 : fx_wreck_make(red[0], red[1], red[2]);
+        if (!fx_wreck_tex[k]) {
+            warn("FX: no wreckage texture: %s", SDL_GetError());
+            fx_wreck_failed = true;
+            return false;
+        }
+    }
+
+    /* glowing fill */
+    radius = fmaxf(radius, 1.0f);
+    int ni = SDL3_Triangulate_Polygon(pts, n, idx, (int)SDL_arraysize(idx));
+    if (ni >= 3) {
+        for (int i = 0; i < n; i++) {
+            v[i].position = pts[i];
+            v[i].color = (SDL_FColor){ 1.0f, 1.0f, 1.0f, 1.0f };
+            v[i].tex_coord = (SDL_FPoint){ 0.5f + 0.5f * (pts[i].x - cx) / radius,
+                                           0.5f + 0.5f * (pts[i].y - cy) / radius };
+        }
+        SDL_RenderGeometry(tng_renderer, fx_wreck_tex[k], v, n, idx, ni);
+    }
+
+    /* shimmering rim: two incommensurate flickers per piece */
+    float t = (float)((double)SDL_GetTicksNS() / 1e9);
+    float sh = 0.5f + 0.3f * sinf(t * 23.0f + (float)seed) + 0.2f * sinf(t * 61.0f + (float)seed * 1.7f);
+    SDL_FColor rim = deadly ? (SDL_FColor){ 1.0f, (220.0f + 35.0f * sh) / 255.0f, (150.0f + 90.0f * sh) / 255.0f, 1.0f }
+                            : (SDL_FColor){ 1.0f, (90.0f + 140.0f * sh) / 255.0f, (20.0f + 60.0f * sh) / 255.0f, 1.0f };
+    SDL_FColor faint = rim;
+    faint.a = 0.30f + 0.15f * sh;
+    Fx_draw_outline_glow(pts, n, faint, 1.6f * clData.fscale);
+
+    for (int i = 0; i < n; i++)
+        loop[i] = pts[i];
+    loop[n] = pts[0];
+    SDL_SetRenderDrawBlendMode(tng_renderer, SDL_BLENDMODE_ADD);
+    SDL_SetRenderDrawColor(tng_renderer, (Uint8)(rim.r * 255.0f), (Uint8)(fx_clamp01(rim.g) * 255.0f),
+                           (Uint8)(fx_clamp01(rim.b) * 255.0f), (Uint8)(fx_clamp01(0.55f + 0.45f * sh) * 255.0f));
+    SDL_RenderLines(tng_renderer, loop, n + 1);
+    SDL_SetRenderDrawBlendMode(tng_renderer, SDL_BLENDMODE_BLEND);
     return true;
 }
 

@@ -116,6 +116,7 @@ private:
         bool tether = true;              // fxTether
         bool mines = true;               // fxMines
         bool ball = true;                // fxBall
+        bool wreckage = true;            // fxWreckage: red-hot wreckage pieces
         bool stars = true;               // fxStars
         bool cannons = true;             // fxCannons
         bool nuke_flash = true;          // fxNukeFlash

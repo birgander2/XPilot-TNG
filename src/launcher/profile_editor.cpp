@@ -360,6 +360,7 @@ void ProfileEditor::Load(const std::string& stock_ships_path, bool keep_unsaved)
     fx_.tether = get_bool("fxTether", true);
     fx_.mines = get_bool("fxMines", true);
     fx_.ball = get_bool("fxBall", true);
+    fx_.wreckage = get_bool("fxWreckage", true);
     fx_.stars = get_bool("fxStars", true);
     fx_.cannons = get_bool("fxCannons", true);
     fx_.nuke_flash = get_bool("fxNukeFlash", true);
@@ -451,6 +452,7 @@ std::vector<std::pair<std::string, std::string>> ProfileEditor::FxValues() const
         {"fxTether", b(fx_.tether)},
         {"fxMines", b(fx_.mines)},
         {"fxBall", b(fx_.ball)},
+        {"fxWreckage", b(fx_.wreckage)},
         {"fxStars", b(fx_.stars)},
         {"fxCannons", b(fx_.cannons)},
         {"fxNukeFlash", b(fx_.nuke_flash)},
