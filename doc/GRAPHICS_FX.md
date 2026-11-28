@@ -159,6 +159,31 @@ Kontur verändern und bei Kollisionen in die Irre führen.
 
 Vorschlag für ein erstes Paket: gefüllter Rumpf mit Facetten (1+2) und Triebwerksflamme (4).
 
+### Asteroiden
+✅ umgesetzt in `src/client/sdl3/sdl3_fx_asteroid.c`, Option `fxAsteroids`:
+- **Gesteinskörper**: der Hügel-Trick der Wände auf einem unregelmäßigen Netz. Pro Asteroidenform
+  6 Varianten, je ein grobes Netz für kleine und ein feines für große Brocken: Punkte mit
+  Mindestabstand gestreut, Delaunay-trianguliert, Höhe steigt vom Umriss an
+  (`1 − e^(−d/RISE)`) mal fBm-Rauschen, dazu 1–3 Krater (Mulde mit Rand). Jede Facette wird
+  flach nach ihrer Neigung schattiert, Licht wie bei den Wänden `(−0.50, 0.60, 0.62)`.
+- **Rotation**: Das Netz dreht mit `rot`, die Normalen werden pro Frame mitgedreht, das Licht
+  bleibt stehen – die Facetten wechseln beim Drehen ihre Helligkeit.
+- **Textur**: zufällig eine von 18 Texturen aus `lib/textures` (limestone, structurewall, moon,
+  dirt12, dirt4, asteroid, mar004, misc134, tx8, mars_soil, bakedmud, bark1, glass, tex27, tex,
+  lava1, tex47, blackwhite_gravel), unverändert. Die Facetten liegen wie bei texturierten
+  Wänden darüber (MOD dunkelt ab, ADD hellt auf), dazu feine Gitterlinien. Geladen wird über
+  `Picture_init` direkt, nicht über `Bitmap_add`, weil Map-Texturen über ihren Index hinter
+  `NUM_BITMAPS` adressiert werden.
+- **Kontur**: exakt die klassische Form, nur ihre Helligkeit folgt dem Licht.
+- **Tracker**: Der Server schickt nur 4 Bit des Asteroidentyps, zu wenig für Variante und
+  Textur. Asteroiden werden daher von Frame zu Frame verfolgt (gleicher Typ und Größe,
+  Position mit Geschwindigkeit vorhergesagt). Ein neuer bekommt zufällig Netz und Textur;
+  taucht er neben einem eben verschwundenen der nächsten Größe auf, erbt er dessen Textur.
+- **Zerbrechen**: Ein Asteroid verschwindet im Sichtbereich des Servers und in der Nähe liegt
+  Debris/Wreckage (wie bei den Minen) → Blitz, Funken, Glut, graubrauner Gesteinsstaub
+  (`FX_SMOKE_DUST`) und taumelnde Brocken in der mittleren Farbe der Textur, die anfangs
+  noch glühen.
+
 ### Weitere Ideen
 - **Bloom/Glow für Vektorlinien**: Linien mehrfach breit, additiv, mit wenig Alpha zeichnen.
   Ein erster Versuch als Fullscreen-Bloom (Welt in Render-Target, Helligkeitsschwelle per

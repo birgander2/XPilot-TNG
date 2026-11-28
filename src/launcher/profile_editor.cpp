@@ -371,6 +371,7 @@ void ProfileEditor::Load(const std::string& stock_ships_path, bool keep_unsaved)
     fx_.ship_halo = get_bool("fxShipHalo", true);
     fx_.engine_flame = get_bool("fxEngineFlame", true);
     fx_.shield = get_bool("fxShield", true);
+    fx_.asteroids = get_bool("fxAsteroids", true);
     {
         std::string v = get("fxAmount", "1.0");
         char* end = nullptr;
@@ -461,6 +462,7 @@ std::vector<std::pair<std::string, std::string>> ProfileEditor::FxValues() const
         {"fxShipHalo", b(fx_.ship_halo)},
         {"fxEngineFlame", b(fx_.engine_flame)},
         {"fxShield", b(fx_.shield)},
+        {"fxAsteroids", b(fx_.asteroids)},
         {"fxAmount", amount},
     };
 }

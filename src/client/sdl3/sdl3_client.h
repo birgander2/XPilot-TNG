@@ -166,6 +166,22 @@ void  Fx_ship_cleanup(void);
 bool  Fx_paint_ship_ghost(const SDL_FPoint *pts, int n, float cx, float cy,
                           int color, bool cloak);
 void  Fx_render(void);
+/* helpers of sdl3_fx.c for the other effect modules */
+int   Fx_count(float base);
+float Fx_wrap_dx(float d);
+float Fx_wrap_dy(float d);
+bool  Fx_in_server_view(float x, float y, float margin);
+bool  Fx_world_to_screen(float wx, float wy, float *sx, float *sy);
+float Fx_ticks_per_sec(void);
+int   Fx_debris_near(float x, float y, float r);
+void  Fx_spawn_rock_burst(float x, float y, float vx, float vy, int size);
+/* sdl3_fx_asteroid.c */
+void  Store_asteroid_fx_options(void);
+void  Fx_asteroids_frame_begin(void);
+void  Fx_asteroids_resolve(void);
+void  Fx_asteroid_chunks_render(float dt);
+bool  Fx_paint_asteroid(int x, int y, int type, int rot, int size);
+void  Fx_asteroid_cleanup(void);
 float Screen_X(int world_x);
 float Screen_Y(int world_y);
 void  SDL3_Draw_Line(float x1, float y1, float x2, float y2, int color_idx);

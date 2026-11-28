@@ -128,6 +128,7 @@ void Store_fx_options(void)
     STORE_OPTIONS(fx_options);
     Store_terrain_options();
     Store_ship_fx_options();
+    Store_asteroid_fx_options();
 }
 
 /* True in classic mode: no modern visual effects at all. */
@@ -325,6 +326,7 @@ void Fx_cleanup(void)
     }
     Fx_terrain_cleanup();
     Fx_ship_cleanup();
+    Fx_asteroid_cleanup();
 }
 
 /* ------------------------------------------------------------------ */
@@ -464,6 +466,7 @@ bool Fx_paint_ball(float sx, float sy, Uint32 rgb)
 #define FX_SMOKE_DARK  3    /* puffs: heat seeker */
 #define FX_SMOKE_FAINT 4    /* puffs: torpedo */
 #define FX_SMOKE_CANNON 5   /* puffs: cannon muzzle and wreck, light and dense */
+#define FX_SMOKE_DUST  6    /* puffs: rock dust of a broken asteroid */
 
 typedef enum {
     FXK_FIRE,
@@ -860,6 +863,80 @@ static void fx_spawn_sparks(float x, float y, float nx, float ny,
     }
 }
 
+/* Count for an effect, scaled by fxAmount (for the other effect modules). */
+int Fx_count(float base)
+{
+    return fx_count(base);
+}
+
+/*
+ * Broken asteroid of size 1..4 at (x, y), moving at (vx, vy) px/s:
+ * a short flash, rock dust and sparks. The fragments are drawn by
+ * sdl3_fx_asteroid.c.
+ */
+void Fx_spawn_rock_burst(float x, float y, float vx, float vy, int size)
+{
+    fx_particle_t *p;
+    float dx, dy, r = 14.0f * (float)size;
+    int i, n;
+
+    if (!fx_active())
+        return;
+
+    if ((p = fx_new(FXK_FLASH, x, y)) != NULL) {
+        p->life = 0.18f;
+        p->size0 = r * 0.8f;
+        p->size1 = r * 1.6f;
+        p->cell = CELL_GLOW;
+    }
+
+    n = fx_count(6.0f + 2.0f * (float)size);
+    for (i = 0; i < n; i++) {
+        fx_random_dir(&dx, &dy);
+        float s = fx_range(6.0f, 22.0f), off = fx_range(0.0f, r * 0.3f);
+        if ((p = fx_new(FXK_PUFF, x + dx * off, y + dy * off)) == NULL)
+            break;
+        p->vx = vx * 0.6f + dx * s;
+        p->vy = vy * 0.6f + dy * s;
+        p->life = fx_range(1.2f, 2.1f);
+        p->size0 = r * fx_range(0.25f, 0.5f);
+        p->size1 = r * fx_range(0.8f, 1.4f);
+        p->rot = fx_range(0.0f, 6.283f);
+        p->vrot = fx_range(-0.5f, 0.5f);
+        p->drag = 1.5f;
+        p->cell = (uint8_t)(CELL_SMOKE0 + fx_rand_int(2));
+        p->variant = FX_SMOKE_DUST;
+    }
+
+    n = fx_count(10.0f + 4.0f * (float)size);
+    for (i = 0; i < n; i++) {
+        fx_random_dir(&dx, &dy);
+        float s = fx_range(80.0f, 220.0f);
+        if ((p = fx_new(FXK_SPARK, x, y)) == NULL)
+            break;
+        p->vx = vx * 0.6f + dx * s;
+        p->vy = vy * 0.6f + dy * s;
+        p->life = fx_range(0.25f, 0.6f);
+        p->size0 = fx_range(1.2f, 2.0f);
+        p->drag = 2.5f;
+        p->cell = CELL_GLOW;
+    }
+
+    n = fx_count(2.0f + (float)size);
+    for (i = 0; i < n; i++) {
+        fx_random_dir(&dx, &dy);
+        float s = fx_range(20.0f, 80.0f);
+        if ((p = fx_new(FXK_EMBER, x, y)) == NULL)
+            break;
+        p->vx = vx * 0.6f + dx * s;
+        p->vy = vy * 0.6f + dy * s;
+        p->life = fx_range(0.4f, 0.9f);
+        p->size0 = fx_range(1.5f, 2.5f);
+        p->drag = 1.8f;
+        p->cell = CELL_GLOW;
+    }
+}
+
 static int fx_num_hj;
 
 static void fx_clear(void)
@@ -939,6 +1016,36 @@ static bool fx_in_server_view(float x, float y, float margin)
     fx_view_offset(x, y, &dx, &dy);
     return fabsf(dx) < (float)active_view_width * 0.5f - margin
         && fabsf(dy) < (float)active_view_height * 0.5f - margin;
+}
+
+/* The helpers above, for the other effect modules. */
+float Fx_wrap_dx(float d)
+{
+    return fx_wrap_dx(d);
+}
+
+float Fx_wrap_dy(float d)
+{
+    return fx_wrap_dy(d);
+}
+
+bool Fx_in_server_view(float x, float y, float margin)
+{
+    return fx_in_server_view(x, y, margin);
+}
+
+/* Screen position of a world point; false if it is far outside the view. */
+bool Fx_world_to_screen(float wx, float wy, float *sx, float *sy)
+{
+    float dx, dy, scale = clData.fscale;
+
+    fx_view_offset(wx, wy, &dx, &dy);
+    if (fabsf(dx) > (float)ext_view_width * 0.5f + 150.0f
+        || fabsf(dy) > (float)ext_view_height * 0.5f + 150.0f)
+        return false;
+    *sx = (float)PLAYFIELD_X + (dx + (float)ext_view_width * 0.5f) * scale;
+    *sy = ((float)ext_view_height * 0.5f - dy) * scale;
+    return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1075,6 +1182,29 @@ void Fx_observe_spark(int x, int y)
 static float fx_ticks_per_sec(void)
 {
     return (Setup && FPS > 0) ? (float)FPS : 50.0f;
+}
+
+float Fx_ticks_per_sec(void)
+{
+    return fx_ticks_per_sec();
+}
+
+/* Debris and wreckage of this frame within r of (x, y). */
+int Fx_debris_near(float x, float y, float r)
+{
+    int n = 0;
+
+    for (int k = 0; k < fx_num_sparks; k++) {
+        float dx = fx_wrap_dx(fx_spark_x[k] - x), dy = fx_wrap_dy(fx_spark_y[k] - y);
+        if (dx * dx + dy * dy < r * r)
+            n++;
+    }
+    for (int k = 0; k < fx_num_wrecks; k++) {
+        float dx = fx_wrap_dx(fx_wreck_x[k] - x), dy = fx_wrap_dy(fx_wreck_y[k] - y);
+        if (dx * dx + dy * dy < r * r)
+            n++;
+    }
+    return n;
 }
 
 static void fx_check_impact(fx_track_t *t, float vx, float vy)
@@ -1792,6 +1922,7 @@ void Fx_frame_begin(void)
     }
     fx_check_vanished();
     fx_mines_begin();
+    Fx_asteroids_frame_begin();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1938,12 +2069,18 @@ static void fx_emit(const fx_particle_t *p, float scale)
         } else if (p->variant == FX_SMOKE_CANNON) {
             g = 0.74f + 0.08f * p->seed;
             a = 0.85f;
+        } else if (p->variant == FX_SMOKE_DUST) {
+            g = 0.50f + 0.08f * p->seed;
+            a = 0.45f;
         }
         size = p->size0 + (p->size1 - p->size0) * (1.0f - e * e);
         col = (SDL_FColor){ g, g, g, a * fx_smooth(t / 0.1f) * powf(e, 1.3f) };
         if (p->variant == FX_SMOKE_FAINT) {     /* torpedo: light blue-grey */
             col.r *= 0.85f;
             col.g *= 0.93f;
+        } else if (p->variant == FX_SMOKE_DUST) {   /* grey-brown rock dust */
+            col.g *= 0.90f;
+            col.b *= 0.78f;
         }
         break;
     }
@@ -3282,6 +3419,8 @@ void Fx_render(void)
     fx_hit_update();
     fx_mines_resolve();
     fx_cannons_update();
+    Fx_asteroids_resolve();
+    Fx_asteroid_chunks_render(dt);
 
     if (!fx_atlas || !tng_renderer)
         return;

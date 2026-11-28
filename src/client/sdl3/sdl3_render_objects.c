@@ -267,6 +267,8 @@ void Gui_paint_asteroid(int x, int y, int type, int rot, int size)
     int cnt, tx, ty;
     SDL_FPoint points[NUM_ASTEROID_POINTS + 2];
 
+    if (Fx_paint_asteroid(x, y, type, rot, size))
+        return;
     type = type % NUM_ASTEROID_SHAPES;
     for (cnt = 0; cnt < NUM_ASTEROID_POINTS; cnt++) {
         tx = (int)(asteroidShapes[type][cnt][rot].x * size * 1.4);

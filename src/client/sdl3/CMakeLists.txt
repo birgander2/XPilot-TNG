@@ -24,6 +24,7 @@ add_executable(xpilot-tng-client
     sdl3_fx.c
     sdl3_terrain.c
     sdl3_fx_ship.c
+    sdl3_fx_asteroid.c
 )
 
 target_include_directories(xpilot-tng-client PRIVATE
