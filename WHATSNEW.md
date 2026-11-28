@@ -1,5 +1,6 @@
 # What's new
 
+- Fixed missiles navigation on polygon maps
 - Racebots now can deal with asteroids
 - Added FX effects for asteroids
 
