@@ -27,9 +27,51 @@ const char *Program_name(void)
     return "xpilot-tng-client";
 }
 
+/*
+ * Launcher map preview: "-fetchMap <file> <server> [-port N]" logs in up to
+ * the setup data (no player is created), writes the map as .xp2 and quits.
+ * No window is opened.
+ */
+static Uint32 SDLCALL Fetch_map_timeout(void *userdata, SDL_TimerID id, Uint32 interval)
+{
+    (void)userdata; (void)id; (void)interval;
+    fprintf(stderr, "Map fetch timed out.\n");
+    _Exit(2);
+}
+
+static int Fetch_map(const char *path, const char *server)
+{
+    char srv[128];
+    char *srv_ptr = srv;
+    int rc = 1;
+
+    /* never hang the launcher (e.g. when the server queues us) */
+    SDL_AddTimer(15000, Fetch_map_timeout, NULL);
+    strlcpy(srv, server, sizeof(srv));
+    /* a nick of its own, so it never clashes with a player on that server */
+    snprintf(connectParam.nick_name, sizeof(connectParam.nick_name),
+             "Preview%03u", (unsigned)(randomMT() % 1000));
+    connectParam.team = TEAM_NOT_SET;
+
+    if (!Contact_servers(1, &srv_ptr, true, 0, false, NULL,
+                         0, NULL, NULL, NULL, NULL, &connectParam)) {
+        fprintf(stderr, "Could not contact server %s.\n", server);
+        return 1;
+    }
+    if (Net_init(connectParam.server_addr, connectParam.login_port) == 0
+        && Net_verify(connectParam.user_name, connectParam.nick_name,
+                      connectParam.disp_name) == 0
+        && Net_setup() == 0
+        && Client_write_map_xp2(path, connectParam.server_version) == 0)
+        rc = 0;
+    Net_cleanup();
+    return rc;
+}
+
 int main(int argc, char *argv[])
 {
     bool auto_shutdown = false;
+    char fetch_map_path[1024] = "";
 
     Conf_enter_bundle_dir();
     init_error(argv[0]);
@@ -58,6 +100,15 @@ int main(int argc, char *argv[])
     Store_fx_options();
 
     memset(&xpArgs, 0, sizeof(xp_args_t));
+    for (int i = 1; i + 1 < argc; i++) {
+        if (strcmp(argv[i], "-fetchMap") == 0) {
+            strlcpy(fetch_map_path, argv[i + 1], sizeof(fetch_map_path));
+            for (int j = i; j + 2 <= argc; j++)
+                argv[j] = argv[j + 2];
+            argc -= 2;
+            break;
+        }
+    }
     Parse_options(&argc, argv);
 
     Config_init();
@@ -76,6 +127,14 @@ int main(int argc, char *argv[])
     /* A pipe (launcher log view) is fully buffered by the Windows CRT */
     setvbuf(stdout, NULL, _IONBF, 0);
 #endif
+
+    if (fetch_map_path[0]) {
+        if (argc < 2 || argv[1][0] == '-') {
+            fprintf(stderr, "-fetchMap needs a server name.\n");
+            return 1;
+        }
+        return Fetch_map(fetch_map_path, argv[1]);
+    }
 
     if (SDL3_Init_Window(DEF_TOP_WIDTH, DEF_TOP_HEIGHT) != 0) {
         fprintf(stderr, "Failed to initialize SDL3 window.\n");

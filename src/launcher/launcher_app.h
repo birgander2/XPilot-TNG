@@ -1,6 +1,9 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
+#include <map>
+#include <thread>
 #include <string>
 #include <vector>
 #include <SDL3/SDL.h>
@@ -89,6 +92,8 @@ private:
     void StartLocalGame(bool force = false);
     void JoinRunningServer();
     void RenderRunningServerPopup();
+    void RenderServerInfoPopup();
+    void UpdateMapFetch();             // poll / start the map preview download of info_entry_
     void StartServerMode();
     void ApplyServerModeSettings(OptionsManager& opts) const;
     std::string ServerCommandLine() const;
@@ -139,6 +144,20 @@ private:
     bool launching_ = false;          // local game: waiting for server / client
     bool quit_ = false;
     bool open_running_popup_ = false;
+    bool open_info_popup_ = false;
+    ServerEntry info_entry_;          // server shown in the info popup (copy, the list may refresh)
+    // map previews fetched from Internet servers ("ip:port" -> map, thumbnail may be null)
+    std::map<std::string, MapInfo> fetched_maps_;
+    std::thread map_fetch_thread_;
+    std::atomic<bool> map_fetch_busy_{false};
+    std::string map_fetch_key_;       // server the running / last fetch is for
+    std::string map_fetch_path_;      // temporary .xp2 the client writes
+    // server options (OPTION_LIST) fetched together with the map, same keys as fetched_maps_
+    std::map<std::string, std::map<std::string, std::string>> fetched_opts_;
+    std::map<std::string, std::string> map_fetch_opts_;   // written by the fetch thread
+    std::map<std::string, std::map<std::string, int>> fetched_bots_;   // bots playing, only if answered
+    std::map<std::string, int> map_fetch_bots_;           // written by the fetch thread
+    bool map_fetch_bots_ok_ = false;                      // written by the fetch thread
     bool open_quit_popup_ = false;
     void RenderAbout();
     bool open_leave_profile_popup_ = false;

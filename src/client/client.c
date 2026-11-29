@@ -906,6 +906,8 @@ static void parse_styles(char **callptr)
     *callptr = ptr;
 }
 
+static bool map_preview_only;	/* Client_write_map_xp2(): no texture download */
+
 static int init_polymap(void)
 {
     int i, j, startx, starty, ecount, edgechange, current_estyle;
@@ -1113,7 +1115,7 @@ static int init_polymap(void)
      * kps - hack.
      * Player can disable downloading of textures by having texturedWalls off.
      */
-    if (instruments.texturedWalls && Setup->data_url[0])
+    if (instruments.texturedWalls && Setup->data_url[0] && !map_preview_only)
 	Mapdata_setup(Setup->data_url);
     Colors_init_style_colors();    
 
@@ -2317,6 +2319,107 @@ int Client_init(char *server, unsigned server_version)
 
     strlcpy(servername, server, sizeof(servername));
 
+    return 0;
+}
+
+static void xp2_attr(FILE *fp, const char *s)
+{
+    for (; *s; s++) {
+	switch (*s) {
+	case '&': fputs("&amp;", fp); break;
+	case '<': fputs("&lt;", fp); break;
+	case '>': fputs("&gt;", fp); break;
+	case '"': fputs("&quot;", fp); break;
+	default:
+	    if ((unsigned char)*s >= 0x20)
+		fputc(*s, fp);
+	    break;
+	}
+    }
+}
+
+/*
+ * Map preview for the launcher: decode the setup data received from a
+ * server and write it as a (geometry only) .xp2 file. Positions in the
+ * setup are pixels, .xp2 uses clicks. Polygon servers only.
+ */
+int Client_write_map_xp2(const char *path, unsigned server_version)
+{
+    FILE *fp;
+    int i, j;
+
+    version = server_version;
+    oldServer = server_version < 0x4F09;
+    if (oldServer) {
+	warn("Map preview needs a polygon server.");
+	return -1;
+    }
+    map_preview_only = true;
+    if (Map_init() == -1)
+	return -1;
+    if ((fp = fopen(path, "w")) == NULL) {
+	error("Can't write %s", path);
+	return -1;
+    }
+
+    fprintf(fp, "<XPilotMap version=\"1.1\">\n<GeneralOptions>\n");
+    fprintf(fp, "<Option name=\"mapWidth\" value=\"%d\"/>\n", Setup->width);
+    fprintf(fp, "<Option name=\"mapHeight\" value=\"%d\"/>\n", Setup->height);
+    fprintf(fp, "<Option name=\"mapName\" value=\"");
+    xp2_attr(fp, Setup->name);
+    fprintf(fp, "\"/>\n<Option name=\"mapAuthor\" value=\"");
+    xp2_attr(fp, Setup->author);
+    fprintf(fp, "\"/>\n</GeneralOptions>\n");
+
+    for (i = 0; i < num_edge_styles; i++)
+	fprintf(fp, "<Edgestyle id=\"e%d\" width=\"%d\" color=\"%06X\" style=\"%d\"/>\n",
+		i, edge_styles[i].width, edge_styles[i].rgb & 0xFFFFFF,
+		edge_styles[i].style);
+    if (num_edge_styles == 0)
+	fprintf(fp, "<Edgestyle id=\"e0\" width=\"1\" color=\"4A90E2\" style=\"0\"/>\n");
+    for (i = 0; i < num_polygon_styles; i++)
+	fprintf(fp, "<Polystyle id=\"p%d\" color=\"%06X\" defedge=\"e%d\" flags=\"%d\"/>\n",
+		i, polygon_styles[i].rgb & 0xFFFFFF,
+		num_edge_styles ? polygon_styles[i].def_edge_style : 0,
+		polygon_styles[i].flags);
+
+    for (i = 0; i < num_polygons; i++) {
+	xp_polygon_t *poly = &polygons[i];
+
+	fprintf(fp, "<Polygon x=\"%d\" y=\"%d\" style=\"p%d\">\n",
+		poly->points[0].x * CLICK, poly->points[0].y * CLICK,
+		poly->style);
+	for (j = 1; j < poly->num_points; j++)
+	    fprintf(fp, "<Offset x=\"%d\" y=\"%d\"/>\n",
+		    poly->points[j].x * CLICK, poly->points[j].y * CLICK);
+	fprintf(fp, "</Polygon>\n");
+    }
+    for (i = 0; i < num_bases; i++)
+	fprintf(fp, "<Base team=\"%d\" x=\"%d\" y=\"%d\" dir=\"%d\"/>\n",
+		bases[i].team,
+		(bases[i].bounds.x + BLOCK_SZ / 2) * CLICK,
+		(bases[i].bounds.y + BLOCK_SZ / 2) * CLICK,
+		bases[i].type == SETUP_BASE_UP ? 32
+		: bases[i].type == SETUP_BASE_LEFT ? 64
+		: bases[i].type == SETUP_BASE_DOWN ? 96 : 0);
+    for (i = 0; i < num_fuels; i++)
+	fprintf(fp, "<Fuel x=\"%d\" y=\"%d\"/>\n",
+		(fuels[i].bounds.x + BLOCK_SZ / 2) * CLICK,
+		(fuels[i].bounds.y + BLOCK_SZ / 2) * CLICK);
+    for (i = 0; i < num_checks; i++)
+	fprintf(fp, "<Check x=\"%d\" y=\"%d\"/>\n",
+		(checks[i].bounds.x + BLOCK_SZ / 2) * CLICK,
+		(checks[i].bounds.y + BLOCK_SZ / 2) * CLICK);
+    for (i = 0; i < num_tngcannons; i++)
+	fprintf(fp, "<Cannon x=\"%d\" y=\"%d\" dir=\"%d\"/>\n",
+		tngcannons[i].x * CLICK, tngcannons[i].y * CLICK,
+		tngcannons[i].dir);
+    fprintf(fp, "</XPilotMap>\n");
+
+    if (fclose(fp) != 0) {
+	error("Can't write %s", path);
+	return -1;
+    }
     return 0;
 }
 

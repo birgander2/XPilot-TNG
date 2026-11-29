@@ -626,6 +626,13 @@ std::vector<MapInfo> MapScanner::ScanDirectory(const std::string& directory_path
     return maps;
 }
 
+bool MapScanner::LoadFile(const std::string& path, MapInfo& info, SDL_Renderer* renderer) {
+    info.full_path = path;
+    info.filename = fs::path(path).filename().string();
+    info.is_xp2 = true;
+    return LoadXP2Map(info, renderer);
+}
+
 void MapScanner::FreeThumbnails(std::vector<MapInfo>& maps) {
     for (auto& m : maps) {
         if (m.thumbnail) {

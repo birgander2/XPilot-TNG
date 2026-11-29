@@ -6,6 +6,7 @@
 #include "xpilotrc.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <functional>
 #include <cstdio>
@@ -81,6 +82,8 @@ LauncherApp::LauncherApp(SDL_Window* window, SDL_Renderer* renderer, const std::
     : window_(window), renderer_(renderer), app_dir_(app_dir) {}
 
 LauncherApp::~LauncherApp() {
+    if (map_fetch_thread_.joinable()) map_fetch_thread_.join();
+    for (auto& [key, m] : fetched_maps_) if (m.thumbnail) SDL_DestroyTexture(m.thumbnail);
     if (logo_tex_) SDL_DestroyTexture(logo_tex_);
     for (SDL_Texture* t : wall_tex_) if (t) SDL_DestroyTexture(t);
     MapScanner::FreeThumbnails(maps_);
@@ -488,6 +491,11 @@ void LauncherApp::RenderUI() {
         open_running_popup_ = false;
     }
     RenderRunningServerPopup();
+    if (open_info_popup_) {
+        ImGui::OpenPopup("Server info");
+        open_info_popup_ = false;
+    }
+    RenderServerInfoPopup();
 
     // Esc = back one level
     if (!AnyPopupOpen() && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
@@ -1396,20 +1404,25 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
     const ImGuiTableFlags tf = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
     const float footer_h = footer ? ImGui::GetTextLineHeightWithSpacing() : 0.0f;
-    if (!ImGui::BeginTable(id, 7, tf, ImVec2(0, ImGui::GetContentRegionAvail().y - footer_h))) return;
+    // info button: Internet only, LAN servers are queried directly and their reply has no meta details
+    const bool internet = &search != &lan_search_;
+    if (!ImGui::BeginTable(id, internet ? 7 : 6, tf, ImVec2(0, ImGui::GetContentRegionAvail().y - footer_h))) return;
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("Server", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("Map", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed, 72);
     ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthFixed, 64);
     ImGui::TableSetupColumn("Teams", ImGuiTableColumnFlags_WidthFixed, 54);
-    ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("Ping", ImGuiTableColumnFlags_WidthFixed, 56);
+    if (internet) ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
     ImGui::TableHeadersRow();
 
     for (size_t i = 0; i < servers.size(); ++i) {
         const ServerEntry& e = servers[i];
         ImGui::PushID(int(i));
+        // locked servers refuse new players: grey out the whole row
+        const bool locked = e.status.find("locked") != std::string::npos;
+        if (locked) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::AlignTextToFramePadding();
@@ -1444,10 +1457,18 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
         ImGui::TableNextColumn();
         if (e.teambases > 0) ImGui::Text("%d", e.teambases);
         ImGui::TableNextColumn();
-        ImGui::TextUnformatted(e.status.c_str());
-        ImGui::TableNextColumn();
         if (e.ping_ms < 0) ImGui::TextDisabled("-");
+        else if (locked) ImGui::Text("%d", e.ping_ms);
         else ImGui::TextColored(e.ping_ms < 80 ? kGood : (e.ping_ms < 250 ? kWarn : kBad), "%d", e.ping_ms);
+        if (internet) {   // Internet list: meta server details
+            ImGui::TableNextColumn();
+            if (ImGui::Button("i", ImVec2(ImGui::GetFrameHeight(), 0))) {
+                info_entry_ = e;
+                open_info_popup_ = true;
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Server and map details");
+        }
+        if (locked) ImGui::PopStyleColor();
         ImGui::PopID();
     }
     ImGui::EndTable();
@@ -1660,6 +1681,239 @@ void LauncherApp::RenderRunningServerPopup() {
     }
     ImGui::SameLine();
     if (ImGui::Button("Cancel", ImVec2(100, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+// Bot setup of a server: one row per bot type (count, level), then the rules with the same names
+// as on the server setup screen. The counts are the bots playing right now (running, from the
+// status reply); without it they are guessed from the option list.
+template <typename Row>
+static void RenderBotRows(const std::map<std::string, std::string>& opts, const std::map<std::string, int>* running,
+                          const ServerEntry& e, Row row) {
+    auto get = [&](const char* k) -> std::string {
+        auto it = opts.find(k);
+        return it == opts.end() ? "" : it->second;
+    };
+    auto num = [&](const char* k) { return std::atoi(get(k).c_str()); };
+    auto yes = [&](const char* k) { return get(k) == "yes"; };
+
+    const int robots = num("maxRobots"), smart = num("maxSmartRobots");
+    const std::string smart_lvl = get("smartRobotLevel"), fight_lvl = get("fightRobotLevel");
+    if (running) {
+        if (running->empty()) row("Bots", robots + smart > 0 ? "none playing now" : "none");
+        static const char* const kOrder[] = {"classic", "smart", "fight", "ball", "race"};
+        auto show = [&](const std::string& type, int count) {
+            if (type == "classic") { row("Classic bots", std::to_string(count)); return; }
+            std::string name = type == "smart" ? "Smartbots"
+                               : std::string(1, char(std::toupper(type[0]))) + type.substr(1) + "bots";
+            const std::string& level = type == "fight" ? fight_lvl : smart_lvl;
+            row(name.c_str(), std::to_string(count) + (level.empty() ? "" : "   level " + level));
+        };
+        for (const char* t : kOrder)
+            if (auto it = running->find(t); it != running->end()) show(t, it->second);
+        for (const auto& [t, n] : *running)   // types this launcher does not know yet
+            if (std::find(std::begin(kOrder), std::end(kOrder), t) == std::end(kOrder)) show(t, n);
+    } else if (robots + smart <= 0) {
+        row("Bots", "none");
+    }
+    if (!running && robots > 0) row("Classic bots", std::to_string(robots));
+    if (!running && smart > 0) {
+        // smartBotType "auto": race bot on race maps, ball bot on team maps with treasures (not
+        // known here), smartbot elsewhere -- see Robot_smart_driver() in the server (robot.c)
+        std::string type = get("smartBotType");
+        std::string name, level;
+        if (type == "fight") {
+            name = "Fightbots", level = fight_lvl;
+        } else if (type == "ball") {
+            name = "Ballbots", level = smart_lvl;
+        } else if (type == "race" || (type == "auto" && e.timing)) {
+            name = e.timing ? "Racebots" : "Smartbots", level = smart_lvl;
+        } else if (type == "auto" && e.teambases > 0) {
+            name = "Ball/Smartbots", level = smart_lvl;
+        } else {
+            name = "Smartbots", level = smart_lvl;   // "smart", "auto" elsewhere, or older servers
+        }
+        row(name.c_str(), std::to_string(smart) + (level.empty() ? "" : "   level " + level));
+    }
+
+    std::vector<std::string> rules;
+    if (yes("botsMatchHumans")) {
+        const double per = std::atof(get("botsPerHuman").c_str());
+        char buf[48];
+        if (per > 0 && per != 1.0) std::snprintf(buf, sizeof buf, "bots match humans (%g each)", per);
+        else std::snprintf(buf, sizeof buf, "bots match humans");
+        rules.push_back(buf);
+    } else if (yes("robotsFillTo")) {
+        rules.push_back("humans replace bots");
+    }
+    if (e.teambases > 0 && yes("restrictRobots")) {
+        rules.push_back("team " + get("robotTeam"));
+        if (yes("reserveRobotTeam")) rules.push_back("no humans");
+    }
+    if (!rules.empty()) {
+        std::string text;
+        for (const auto& r : rules) text += (text.empty() ? "" : ", ") + r;
+        row("Bot rules", text);
+    }
+}
+
+// The client logs in up to the setup data (no player is created), writes the map as .xp2 and
+// quits; the thumbnail is made here on the UI thread (SDL renderer).
+void LauncherApp::UpdateMapFetch() {
+    if (map_fetch_busy_) return;
+    if (map_fetch_thread_.joinable()) {
+        map_fetch_thread_.join();
+        MapInfo m;
+        std::error_code ec;
+        if (!MapScanner::LoadFile(map_fetch_path_, m, renderer_)) m.thumbnail = nullptr;
+        fs::remove(map_fetch_path_, ec);
+        fetched_maps_[map_fetch_key_] = m;
+        fetched_opts_[map_fetch_key_] = std::move(map_fetch_opts_);
+        if (map_fetch_bots_ok_) fetched_bots_[map_fetch_key_] = std::move(map_fetch_bots_);
+        else fetched_bots_.erase(map_fetch_key_);
+    }
+    if (!ImGui::IsPopupOpen("Server info") || info_entry_.ping_ms < 0) return;
+    const std::string addr = info_entry_.ip.empty() ? info_entry_.host : info_entry_.ip;
+    const std::string key = addr + ":" + std::to_string(info_entry_.port);
+    if (fetched_maps_.count(key)) return;
+
+    std::error_code ec;
+    map_fetch_key_ = key;
+    map_fetch_path_ = (fs::temp_directory_path(ec) /
+                       ("xpilot-tng-preview-" + std::to_string(getpid()) + ".xp2")).string();
+    map_fetch_busy_ = true;
+    map_fetch_thread_ = std::thread([this, addr, port = info_entry_.port] {
+        RunAndCapture(client_bin_path_, {"-fetchMap", map_fetch_path_, addr, "-port", std::to_string(port)});
+        map_fetch_opts_ = QueryServerOptions(addr, port);
+        map_fetch_bots_ = QueryRunningBots(addr, port, &map_fetch_bots_ok_);
+        map_fetch_busy_ = false;
+    });
+}
+
+void LauncherApp::RenderServerInfoPopup() {
+    UpdateMapFetch();
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(420, 0), ImVec2(760, ImGui::GetMainViewport()->Size.y * 0.9f));
+    if (!ImGui::BeginPopupModal("Server info", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    const ServerEntry& e = info_entry_;
+    const bool locked = e.status.find("locked") != std::string::npos;
+
+    auto row = [](const char* label, const std::string& value) {
+        if (value.empty()) return;
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("%s", label);
+        ImGui::TableNextColumn();
+        ImGui::TextWrapped("%s", value.c_str());
+    };
+    auto uptime = [](long s) -> std::string {
+        if (s < 0) return "";
+        char buf[48];
+        if (s >= 86400) std::snprintf(buf, sizeof buf, "%ldd %ldh", s / 86400, s % 86400 / 3600);
+        else if (s >= 3600) std::snprintf(buf, sizeof buf, "%ldh %ldm", s / 3600, s % 3600 / 60);
+        else std::snprintf(buf, sizeof buf, "%ldm", s / 60);
+        return buf;
+    };
+    // "=5" without teams, else "0=3,2=4" (free bases per team)
+    auto freebases = [](const std::string& f) -> std::string {
+        if (f.empty() || f[0] == '=') return f.empty() ? "" : f.substr(1);
+        std::string out;
+        size_t b = 0;
+        while (b < f.size()) {
+            size_t c = f.find(',', b);
+            std::string item = f.substr(b, c == std::string::npos ? std::string::npos : c - b);
+            size_t eq = item.find('=');
+            if (eq != std::string::npos) {
+                if (!out.empty()) out += ", ";
+                out += "team " + item.substr(0, eq) + ": " + item.substr(eq + 1);
+            }
+            if (c == std::string::npos) break;
+            b = c + 1;
+        }
+        return out;
+    };
+
+    ImGui::TextColored(kAccent, "%s", e.host.c_str());
+
+    // map fetched from the server, shown like on the local game screen
+    const std::string key = (e.ip.empty() ? e.host : e.ip) + ":" + std::to_string(e.port);
+    auto fetched = fetched_maps_.find(key);
+    const MapInfo* map = fetched != fetched_maps_.end() && fetched->second.thumbnail ? &fetched->second : nullptr;
+    const float map_w = 256 + 2 * ImGui::GetStyle().WindowPadding.x;
+    ImGui::BeginChild("mapcol", ImVec2(map_w, 0), ImGuiChildFlags_AutoResizeY);
+    if (map) {
+        RenderMapCard(*map);
+    } else {
+        ImGui::BeginChild("preview", ImVec2(0, 276), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+        const char* txt = fetched != fetched_maps_.end() || e.ping_ms < 0 ? "No preview" : "Loading map ...";
+        ImVec2 sz = ImGui::CalcTextSize(txt);
+        ImGui::SetCursorPos(ImVec2((ImGui::GetWindowWidth() - sz.x) * 0.5f, (276 - sz.y) * 0.5f));
+        ImGui::TextDisabled("%s", txt);
+        ImGui::EndChild();
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+
+    ImGui::BeginGroup();
+    if (const ImGuiTableFlags tf = ImGuiTableFlags_SizingFixedFit; ImGui::BeginTable("info", 2, tf, ImVec2(320, 0))) {
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 100);
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthStretch);
+        row("Address", (e.ip.empty() ? e.host : e.ip) + ":" + std::to_string(e.port));
+        row("Version", e.version);
+        row("Status", e.status);
+        row("Uptime", uptime(e.uptime));
+        row("FPS", e.fps > 0 ? std::to_string(e.fps) : "");
+        row("Ping", e.ping_ms >= 0 ? std::to_string(e.ping_ms) + " ms" : "no answer");
+        row("Sound", e.sound);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::Spacing();
+        if (!map) {   // otherwise the map card on the left shows these
+            row("Map", e.map);
+            row("Author", e.author);
+            row("Size", e.mapsize.empty() ? "" : e.mapsize + " blocks");
+        }
+        row("Mode", e.timing ? "Race" : (e.teambases > 0 ? std::to_string(e.teambases) + " teams" : "Free for all"));
+        {   // meta playlist "name=user@host{team},..." -- human players only
+            std::string nicks;
+            for (size_t b = 0; b < e.playlist.size();) {
+                size_t c = e.playlist.find(',', b);
+                std::string item = e.playlist.substr(b, c == std::string::npos ? std::string::npos : c - b);
+                if (!item.empty()) nicks += (nicks.empty() ? "" : ", ") + item.substr(0, item.find('='));
+                if (c == std::string::npos) break;
+                b = c + 1;
+            }
+            row("Active players", nicks.empty() ? "none" : nicks);
+        }
+        row("Free bases", freebases(e.freebases));
+        row("Queue", e.queue > 0 ? std::to_string(e.queue) + " waiting" : "");
+        if (auto o = fetched_opts_.find(key); o != fetched_opts_.end() && !o->second.empty()) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Spacing();
+            auto b = fetched_bots_.find(key);
+            RenderBotRows(o->second, b != fetched_bots_.end() ? &b->second : nullptr, e, row);
+        }
+        ImGui::EndTable();
+    }
+    ImGui::EndGroup();
+
+    ImGui::Spacing();
+    ImGui::BeginDisabled(locked || launching_);
+    if (ImGui::Button("Join", ImVec2(100, 0))) {
+        sel_ip_ = e.ip.empty() ? e.host : e.ip;
+        sel_host_ = e.host.empty() ? sel_ip_ : e.host;
+        sel_port_ = e.port;
+        custom_selected_ = false;
+        ImGui::CloseCurrentPopup();
+        PlaySelectedNetwork();
+    }
+    ImGui::EndDisabled();
+    if (locked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("The game is locked");
+    ImGui::SameLine();
+    if (ImGui::Button("Close", ImVec2(100, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }
