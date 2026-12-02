@@ -1,8 +1,12 @@
 # What's new
 
-- Fixed missiles navigation on polygon maps
-- Racebots now can deal with asteroids
-- Added FX effects for asteroids
+## 5.1.1 
+
+- Gameplay: Robot team base switches randomly when server is idle with robotTeam=-1
+- Launcher: Improved server info in network browser
+- Server: Fixed missiles navigation bug (swaped axes) and adapted it to polygon maps
+- Server: Racebots now can deal with asteroids (plus a new racemap)
+- Client: Added FX effects for asteroids and debris
 
 ## 5.1.0 (2026-11-14)
 
