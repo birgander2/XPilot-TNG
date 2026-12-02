@@ -82,8 +82,7 @@ LauncherApp::LauncherApp(SDL_Window* window, SDL_Renderer* renderer, const std::
     : window_(window), renderer_(renderer), app_dir_(app_dir) {}
 
 LauncherApp::~LauncherApp() {
-    if (map_fetch_thread_.joinable()) map_fetch_thread_.join();
-    for (auto& [key, m] : fetched_maps_) if (m.thumbnail) SDL_DestroyTexture(m.thumbnail);
+    if (details_thread_.joinable()) details_thread_.join();
     if (logo_tex_) SDL_DestroyTexture(logo_tex_);
     for (SDL_Texture* t : wall_tex_) if (t) SDL_DestroyTexture(t);
     MapScanner::FreeThumbnails(maps_);
@@ -1377,6 +1376,19 @@ void LauncherApp::RenderSetup(bool server_mode) {
 // network browser
 // ============================================================================
 
+// Meta server playlist "name=user@host{team},..." (human players only) -> "name, name, ..."
+static std::string PlayerNicks(const std::string& playlist) {
+    std::string nicks;
+    for (size_t b = 0; b < playlist.size();) {
+        size_t c = playlist.find(',', b);
+        std::string item = playlist.substr(b, c == std::string::npos ? std::string::npos : c - b);
+        if (!item.empty()) nicks += (nicks.empty() ? "" : ", ") + item.substr(0, item.find('='));
+        if (c == std::string::npos) break;
+        b = c + 1;
+    }
+    return nicks;
+}
+
 void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const bool* show_unreachable) {
     std::vector<ServerEntry> servers = search.Snapshot();
     const std::string msg = search.Message();
@@ -1384,7 +1396,7 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
         servers.erase(std::remove_if(servers.begin(), servers.end(), [](const ServerEntry& e) { return e.ping_ms < 0; }),
                       servers.end());
 
-    // Internet list: last line counts the servers that did not answer (not while still measuring)
+    // Internet list: last line (last table row) counts the servers that did not answer (not while still measuring)
     const bool footer = show_unreachable && !search.Busy();
     auto draw_footer = [&] {
         if (!footer) return;
@@ -1403,19 +1415,30 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
 
     const ImGuiTableFlags tf = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
-    const float footer_h = footer ? ImGui::GetTextLineHeightWithSpacing() : 0.0f;
     // info button: Internet only, LAN servers are queried directly and their reply has no meta details
     const bool internet = &search != &lan_search_;
-    if (!ImGui::BeginTable(id, internet ? 7 : 6, tf, ImVec2(0, ImGui::GetContentRegionAvail().y - footer_h))) return;
+    if (!ImGui::BeginTable(id, 7, tf, ImVec2(0, ImGui::GetContentRegionAvail().y))) return;
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("Server", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("Map", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed, 72);
     ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthFixed, 64);
     ImGui::TableSetupColumn("Teams", ImGuiTableColumnFlags_WidthFixed, 54);
-    ImGui::TableSetupColumn("Ping", ImGuiTableColumnFlags_WidthFixed, 56);
-    if (internet) ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
-    ImGui::TableHeadersRow();
+    ImGui::TableSetupColumn("Ping", ImGuiTableColumnFlags_WidthFixed, 64);
+    // same columns in both lists so they line up; only the Internet one has info buttons
+    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
+    // Players and Teams are centred, header included
+    auto centre = [](const char* text) {
+        const float pad = (ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(text).x) * 0.5f;
+        if (pad > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + pad);
+    };
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    for (int c = 0; c < ImGui::TableGetColumnCount(); c++) {
+        if (!ImGui::TableSetColumnIndex(c)) continue;
+        const char* name = ImGui::TableGetColumnName(c);
+        if (c == 3 || c == 4) centre(name);
+        ImGui::TableHeader(name);
+    }
 
     for (size_t i = 0; i < servers.size(); ++i) {
         const ServerEntry& e = servers[i];
@@ -1453,15 +1476,23 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(e.version.c_str());
         ImGui::TableNextColumn();
-        ImGui::Text("%d/%d", e.players, e.bases);
+        if (e.players > 0)   // someone is playing: dark green cell
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, ImGui::GetColorU32(ImVec4(0.10f, 0.38f, 0.16f, 1.0f)));
+        const std::string pl = std::to_string(e.players) + " / " + std::to_string(e.bases);
+        centre(pl.c_str());
+        ImGui::TextUnformatted(pl.c_str());
         ImGui::TableNextColumn();
-        if (e.teambases > 0) ImGui::Text("%d", e.teambases);
+        if (e.teambases > 0) {
+            const std::string teams = std::to_string(e.teambases);
+            centre(teams.c_str());
+            ImGui::TextUnformatted(teams.c_str());
+        }
         ImGui::TableNextColumn();
         if (e.ping_ms < 0) ImGui::TextDisabled("-");
-        else if (locked) ImGui::Text("%d", e.ping_ms);
-        else ImGui::TextColored(e.ping_ms < 80 ? kGood : (e.ping_ms < 250 ? kWarn : kBad), "%d", e.ping_ms);
+        else if (locked) ImGui::Text("%d ms", e.ping_ms);
+        else ImGui::TextColored(e.ping_ms < 80 ? kGood : (e.ping_ms < 250 ? kWarn : kBad), "%d ms", e.ping_ms);
+        ImGui::TableNextColumn();
         if (internet) {   // Internet list: meta server details
-            ImGui::TableNextColumn();
             if (ImGui::Button("i", ImVec2(ImGui::GetFrameHeight(), 0))) {
                 info_entry_ = e;
                 open_info_popup_ = true;
@@ -1471,8 +1502,13 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
         if (locked) ImGui::PopStyleColor();
         ImGui::PopID();
     }
+    if (footer) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        draw_footer();
+    }
     ImGui::EndTable();
-    draw_footer();
 }
 
 void LauncherApp::RenderNetworkBrowser() {
@@ -1489,7 +1525,6 @@ void LauncherApp::RenderNetworkBrowser() {
         const float content = n == 0 ? ImGui::GetTextLineHeight() : row_h * float(std::min(n, max_rows) + 1);
         return st.WindowPadding.y * 2 + 2 + ImGui::GetTextLineHeight() + st.ItemSpacing.y * 3 + 1 + content;
     };
-    const float lan_h = box_height(lan_search_, 4);
     const float custom_h = st.WindowPadding.y * 2 + 2 + ImGui::GetTextLineHeight() + st.ItemSpacing.y * 3 + 1 +
                            ImGui::GetFrameHeight();
     auto section = [&](const char* title, const char* id, ServerSearch& search, float height, bool* show_unreachable = nullptr) {
@@ -1508,10 +1543,11 @@ void LauncherApp::RenderNetworkBrowser() {
         RenderServerList(id, search, show_unreachable);
         ImGui::EndChild();
     };
+    const float lan_h = box_height(lan_search_, 4);
     section("Local network", "lan", lan_search_, lan_h);
     // Internet box: fixed size, fills everything down to the custom address / command rows and the bottom-anchored PLAY
     const float play_top = ImGui::GetWindowHeight() - 38 - 10;
-    const float below_h = custom_h + st.ItemSpacing.y * 8 + 1 + ImGui::GetFrameHeight();
+    const float below_h = custom_h + st.ItemSpacing.y * 5 + 1;
     const float net_h = std::max(box_height(internet_search_, 3), play_top - ImGui::GetCursorPosY() - below_h);
     section("Internet", "internet", internet_search_, net_h, &show_unreachable_);
 
@@ -1535,24 +1571,25 @@ void LauncherApp::RenderNetworkBrowser() {
     }
 
     ImGui::Separator();
-    ImGui::Spacing();
-    // read-only InputText so the command can be selected and copied
+    // bottom row: client command (read-only InputText so it can be selected and copied) left of PLAY
+    const float bw = 240, bh = 38;
+    const ImVec2 play_pos(ImGui::GetWindowWidth() - bw - 14, ImGui::GetWindowHeight() - bh - 10);
     std::string target_host;
     int target_port = 0;
     const bool have_target = NetworkTarget(&target_host, &target_port);
     std::string cmd = have_target ? ClientCommandLine(target_host, target_port) : std::string();
+    ImGui::SetCursorPosY(play_pos.y + (bh - ImGui::GetFrameHeight()) * 0.5f);
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("Command");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(-70);
+    const float copy_w = ImGui::CalcTextSize("Copy").x + st.FramePadding.x * 2;
+    ImGui::SetNextItemWidth(play_pos.x - 16 - ImGui::GetCursorPosX() - copy_w - st.ItemSpacing.x);
     ImGui::InputText("##clientcmd", cmd.data(), cmd.size() + 1, ImGuiInputTextFlags_ReadOnly);
     ImGui::SameLine();
     ImGui::BeginDisabled(!have_target);
     if (ImGui::Button("Copy")) ImGui::SetClipboardText(cmd.c_str());
     ImGui::EndDisabled();
-    ImGui::Spacing();
-    const float bw = 240, bh = 38;
-    ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - bw - 14, ImGui::GetWindowHeight() - bh - 10));
+    ImGui::SetCursorPos(play_pos);
     const bool can_play = have_target;
     ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 0.85f);   // stay close to the other green buttons while no server is chosen
     ImGui::BeginDisabled(!can_play);
@@ -1758,41 +1795,32 @@ static void RenderBotRows(const std::map<std::string, std::string>& opts, const 
     }
 }
 
-// The client logs in up to the setup data (no player is created), writes the map as .xp2 and
-// quits; the thumbnail is made here on the UI thread (SDL renderer).
-void LauncherApp::UpdateMapFetch() {
-    if (map_fetch_busy_) return;
-    if (map_fetch_thread_.joinable()) {
-        map_fetch_thread_.join();
-        MapInfo m;
-        std::error_code ec;
-        if (!MapScanner::LoadFile(map_fetch_path_, m, renderer_)) m.thumbnail = nullptr;
-        fs::remove(map_fetch_path_, ec);
-        fetched_maps_[map_fetch_key_] = m;
-        fetched_opts_[map_fetch_key_] = std::move(map_fetch_opts_);
-        if (map_fetch_bots_ok_) fetched_bots_[map_fetch_key_] = std::move(map_fetch_bots_);
-        else fetched_bots_.erase(map_fetch_key_);
+// Option list and player list of the server in the info popup, queried on a worker thread
+// (blocking UDP requests), once per server while the launcher runs.
+void LauncherApp::UpdateDetailsFetch() {
+    if (details_busy_) return;
+    if (details_thread_.joinable()) {
+        details_thread_.join();
+        fetched_opts_[details_key_] = std::move(details_opts_);
+        if (details_bots_ok_) fetched_bots_[details_key_] = std::move(details_bots_);
+        else fetched_bots_.erase(details_key_);
     }
     if (!ImGui::IsPopupOpen("Server info") || info_entry_.ping_ms < 0) return;
     const std::string addr = info_entry_.ip.empty() ? info_entry_.host : info_entry_.ip;
     const std::string key = addr + ":" + std::to_string(info_entry_.port);
-    if (fetched_maps_.count(key)) return;
+    if (fetched_opts_.count(key)) return;
 
-    std::error_code ec;
-    map_fetch_key_ = key;
-    map_fetch_path_ = (fs::temp_directory_path(ec) /
-                       ("xpilot-tng-preview-" + std::to_string(getpid()) + ".xp2")).string();
-    map_fetch_busy_ = true;
-    map_fetch_thread_ = std::thread([this, addr, port = info_entry_.port] {
-        RunAndCapture(client_bin_path_, {"-fetchMap", map_fetch_path_, addr, "-port", std::to_string(port)});
-        map_fetch_opts_ = QueryServerOptions(addr, port);
-        map_fetch_bots_ = QueryRunningBots(addr, port, &map_fetch_bots_ok_);
-        map_fetch_busy_ = false;
+    details_key_ = key;
+    details_busy_ = true;
+    details_thread_ = std::thread([this, addr, port = info_entry_.port] {
+        details_opts_ = QueryServerOptions(addr, port);
+        details_bots_ = QueryRunningBots(addr, port, &details_bots_ok_);
+        details_busy_ = false;
     });
 }
 
 void LauncherApp::RenderServerInfoPopup() {
-    UpdateMapFetch();
+    UpdateDetailsFetch();
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSizeConstraints(ImVec2(420, 0), ImVec2(760, ImGui::GetMainViewport()->Size.y * 0.9f));
     if (!ImGui::BeginPopupModal("Server info", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
@@ -1836,24 +1864,7 @@ void LauncherApp::RenderServerInfoPopup() {
 
     ImGui::TextColored(kAccent, "%s", e.host.c_str());
 
-    // map fetched from the server, shown like on the local game screen
     const std::string key = (e.ip.empty() ? e.host : e.ip) + ":" + std::to_string(e.port);
-    auto fetched = fetched_maps_.find(key);
-    const MapInfo* map = fetched != fetched_maps_.end() && fetched->second.thumbnail ? &fetched->second : nullptr;
-    const float map_w = 256 + 2 * ImGui::GetStyle().WindowPadding.x;
-    ImGui::BeginChild("mapcol", ImVec2(map_w, 0), ImGuiChildFlags_AutoResizeY);
-    if (map) {
-        RenderMapCard(*map);
-    } else {
-        ImGui::BeginChild("preview", ImVec2(0, 276), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
-        const char* txt = fetched != fetched_maps_.end() || e.ping_ms < 0 ? "No preview" : "Loading map ...";
-        ImVec2 sz = ImGui::CalcTextSize(txt);
-        ImGui::SetCursorPos(ImVec2((ImGui::GetWindowWidth() - sz.x) * 0.5f, (276 - sz.y) * 0.5f));
-        ImGui::TextDisabled("%s", txt);
-        ImGui::EndChild();
-    }
-    ImGui::EndChild();
-    ImGui::SameLine();
 
     ImGui::BeginGroup();
     if (const ImGuiTableFlags tf = ImGuiTableFlags_SizingFixedFit; ImGui::BeginTable("info", 2, tf, ImVec2(320, 0))) {
@@ -1869,21 +1880,12 @@ void LauncherApp::RenderServerInfoPopup() {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::Spacing();
-        if (!map) {   // otherwise the map card on the left shows these
-            row("Map", e.map);
-            row("Author", e.author);
-            row("Size", e.mapsize.empty() ? "" : e.mapsize + " blocks");
-        }
+        row("Map", e.map);
+        row("Author", e.author);
+        row("Size", e.mapsize.empty() ? "" : e.mapsize + " blocks");
         row("Mode", e.timing ? "Race" : (e.teambases > 0 ? std::to_string(e.teambases) + " teams" : "Free for all"));
-        {   // meta playlist "name=user@host{team},..." -- human players only
-            std::string nicks;
-            for (size_t b = 0; b < e.playlist.size();) {
-                size_t c = e.playlist.find(',', b);
-                std::string item = e.playlist.substr(b, c == std::string::npos ? std::string::npos : c - b);
-                if (!item.empty()) nicks += (nicks.empty() ? "" : ", ") + item.substr(0, item.find('='));
-                if (c == std::string::npos) break;
-                b = c + 1;
-            }
+        {
+            const std::string nicks = PlayerNicks(e.playlist);
             row("Active players", nicks.empty() ? "none" : nicks);
         }
         row("Free bases", freebases(e.freebases));

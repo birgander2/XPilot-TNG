@@ -864,7 +864,6 @@ void Map_blue(int startx, int starty, int width, int height);
 bool Using_score_decimals(void);
 int Client_init(char *server, unsigned server_version);
 int Client_setup(void);
-int Client_write_map_xp2(const char *path, unsigned server_version);
 void Client_cleanup(void);
 int Client_start(void);
 int Client_fps_request(void);

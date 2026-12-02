@@ -28,8 +28,6 @@ class MapScanner {
 public:
     static std::vector<MapInfo> ScanDirectory(const std::string& directory_path, SDL_Renderer* renderer);
     static void FreeThumbnails(std::vector<MapInfo>& maps);
-    // Single .xp2 file (e.g. a map fetched from a server); false if it can't be read.
-    static bool LoadFile(const std::string& path, MapInfo& info, SDL_Renderer* renderer);
 
 private:
     static bool LoadXP2Map(MapInfo& info, SDL_Renderer* renderer);

@@ -11,7 +11,6 @@
 #include <sstream>
 #ifdef _WIN32
 #include <map>
-#include <mutex>
 #include <io.h>
 #include <winsock2.h>
 #include <windows.h>
@@ -76,8 +75,6 @@ struct WinChild {
     HANDLE job = nullptr;
 };
 std::map<pid_t, WinChild> g_children;
-// RunAndCapture() may run on a worker thread (map preview fetch)
-std::recursive_mutex g_children_mtx;
 
 // Quotes one argument following the MSVCRT/CommandLineToArgvW rules.
 void AppendQuotedArg(std::string& cmd, const std::string& arg) {
@@ -171,17 +168,13 @@ pid_t Spawn(const std::string& bin, const std::vector<std::string>& args, int* r
     CloseHandle(pi.hThread);
 
     pid_t pid = static_cast<pid_t>(pi.dwProcessId);
-    {
-        std::lock_guard<std::recursive_mutex> lock(g_children_mtx);
-        g_children[pid] = child;
-    }
+    g_children[pid] = child;
     *read_fd = _open_osfhandle(reinterpret_cast<intptr_t>(rd), _O_RDONLY | _O_BINARY);
     if (*read_fd < 0) CloseHandle(rd);
     return pid;
 }
 
 void ReleaseChild(pid_t pid) {
-    std::lock_guard<std::recursive_mutex> lock(g_children_mtx);
     auto it = g_children.find(pid);
     if (it == g_children.end()) return;
     CloseHandle(it->second.process);
@@ -191,7 +184,6 @@ void ReleaseChild(pid_t pid) {
 
 // Non-blocking: true once the child ended (exit code in *code); releases its handles.
 bool Reap(pid_t pid, int* code) {
-    std::lock_guard<std::recursive_mutex> lock(g_children_mtx);
     auto it = g_children.find(pid);
     if (it == g_children.end()) {
         *code = -1;
@@ -215,7 +207,6 @@ BOOL CALLBACK CloseWindowsOf(HWND hwnd, LPARAM lparam) {
 // Asks a child to quit (WM_CLOSE for the SDL client, Ctrl+Break for the console server),
 // short grace period, then kills its job.
 void Terminate(pid_t pid) {
-    std::lock_guard<std::recursive_mutex> lock(g_children_mtx);
     auto it = g_children.find(pid);
     if (it == g_children.end()) return;
     EnumWindows(CloseWindowsOf, static_cast<LPARAM>(pid));
@@ -331,13 +322,8 @@ std::string RunAndCapture(const std::string& bin, const std::vector<std::string>
         while ((n = _read(fd, buf, sizeof(buf))) > 0) out.append(buf, n); // EOF when it exits
         _close(fd);
     }
-    HANDLE process = nullptr;
-    {
-        std::lock_guard<std::recursive_mutex> lock(g_children_mtx);
-        auto it = g_children.find(pid);
-        if (it != g_children.end()) process = it->second.process;
-    }
-    if (process) WaitForSingleObject(process, 5000);
+    auto it = g_children.find(pid);
+    if (it != g_children.end()) WaitForSingleObject(it->second.process, 5000);
     int code;
     if (!Reap(pid, &code)) Terminate(pid);
 #else
