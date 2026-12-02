@@ -631,6 +631,50 @@ static void Split_bases_into_teams(void)
  * Robots need a team with bases. If the configured robot team has none
  * on this map, use the lowest existing team instead.
  */
+/* robotTeam -1: a random team with bases, rolled again whenever the game is empty */
+static bool robot_team_random = false;
+
+static void Pick_random_robot_team(void)
+{
+    int i, n = 0, teams[MAX_TEAMS];
+
+    for (i = 0; i < MAX_TEAMS; i++) {
+	if (world->teams[i].NumBases > 0)
+	    teams[n++] = i;
+    }
+    if (n == 0)
+	return;
+    /*
+     * The game RNG is never seeded (server recordings must replay the
+     * same), so rfrac() would give the same team on every start. Use the
+     * clock instead, except while recording or playing back.
+     */
+    if (record || playback)
+	options.robotTeam = teams[(int)(rfrac() * n) % n];
+    else {
+	static unsigned salt;
+	unsigned h = (unsigned)time(NULL) ^ ((unsigned)Get_process_id() << 16) ^ (++salt * 2654435761u);
+
+	h ^= h >> 15;
+	h *= 2246822519u;
+	h ^= h >> 13;
+	options.robotTeam = teams[h % (unsigned)n];
+    }
+    xpprintf("%s Robot team is %d (random).\n", showtime(), options.robotTeam);
+}
+
+/*
+ * Called when a player left: with a random robot team, roll it again once
+ * nobody (humans or robots) plays any more. Clients get the robot team with
+ * the setup data, so it must not change while someone is in the game.
+ */
+void Reroll_robot_team(void)
+{
+    if (!robot_team_random || NumRobots > 0 || NumPlayers - NumPseudoPlayers > 0)
+	return;
+    Pick_random_robot_team();
+}
+
 static void Fix_robot_team(void)
 {
     int i;
@@ -640,6 +684,11 @@ static void Fix_robot_team(void)
     if (options.maxRobots <= 0 && options.maxSmartRobots <= 0
 	&& options.minRobots <= 0 && options.minSmartRobots <= 0)
 	return;
+    if (options.robotTeam == -1) {
+	robot_team_random = true;
+	Pick_random_robot_team();
+	return;
+    }
     if (options.robotTeam >= 0 && options.robotTeam < MAX_TEAMS
 	&& world->teams[options.robotTeam].NumBases > 0)
 	return;

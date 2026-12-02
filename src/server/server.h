@@ -178,6 +178,7 @@ bool team_dead(int team);
 int World_init(void);
 void World_free(void);
 bool Grok_map(void);
+void Reroll_robot_team(void);
 bool Grok_map_options(void);
 
 int World_place_base(clpos_t pos, int dir, int team, int order);
