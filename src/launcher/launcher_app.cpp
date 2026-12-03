@@ -1519,14 +1519,19 @@ void LauncherApp::RenderNetworkBrowser() {
 
     // boxes fit their content (message line or table) up to a maximum number of server rows, then scroll
     const ImGuiStyle& st = ImGui::GetStyle();
-    const float row_h = ImGui::GetFrameHeight() + st.CellPadding.y * 2;
-    auto box_height = [&](const ServerSearch& search, size_t max_rows) {
+    const float row_h = ImGui::GetFrameHeight() + st.CellPadding.y * 2;              // rows are frame-aligned
+    const float head_h = ImGui::GetTextLineHeight() + st.CellPadding.y * 2;          // TableHeadersRow()
+    // where the list starts inside each box (below title row and separator), measured in the last frame
+    static std::map<std::string, float> list_top;
+    auto box_height = [&](const char* id, const ServerSearch& search, size_t max_rows) {
         const size_t n = search.Snapshot().size();
-        const float content = n == 0 ? ImGui::GetTextLineHeight() : row_h * float(std::min(n, max_rows) + 1);
-        return st.WindowPadding.y * 2 + 2 + ImGui::GetTextLineHeight() + st.ItemSpacing.y * 3 + 1 + content;
+        const float content = n == 0 ? ImGui::GetTextLineHeight() : head_h + row_h * float(std::min(n, max_rows));
+        auto it = list_top.find(id);
+        const float top = it != list_top.end() ? it->second
+                                               : st.WindowPadding.y + ImGui::GetFrameHeight() + st.ItemSpacing.y * 2 + 1;
+        return top + content + st.WindowPadding.y + 2;
     };
-    const float custom_h = st.WindowPadding.y * 2 + 2 + ImGui::GetTextLineHeight() + st.ItemSpacing.y * 3 + 1 +
-                           ImGui::GetFrameHeight();
+    const float custom_h = st.WindowPadding.y * 2 + 2 + ImGui::GetFrameHeight();   // one row: label + field
     auto section = [&](const char* title, const char* id, ServerSearch& search, float height, bool* show_unreachable = nullptr) {
         ImGui::BeginChild(id, ImVec2(0, height), ImGuiChildFlags_Borders);
         ImGui::TextColored(kAccent, "%s", title);
@@ -1540,15 +1545,16 @@ void LauncherApp::RenderNetworkBrowser() {
         if (ImGui::SmallButton("Refresh")) search.Start();
         ImGui::EndDisabled();
         ImGui::Separator();
+        list_top[id] = ImGui::GetCursorPosY();
         RenderServerList(id, search, show_unreachable);
         ImGui::EndChild();
     };
-    const float lan_h = box_height(lan_search_, 4);
+    const float lan_h = box_height("lan", lan_search_, 4);
     section("Local network", "lan", lan_search_, lan_h);
     // Internet box: fixed size, fills everything down to the custom address / command rows and the bottom-anchored PLAY
     const float play_top = ImGui::GetWindowHeight() - 38 - 10;
     const float below_h = custom_h + st.ItemSpacing.y * 5 + 1;
-    const float net_h = std::max(box_height(internet_search_, 3), play_top - ImGui::GetCursorPosY() - below_h);
+    const float net_h = std::max(box_height("internet", internet_search_, 3), play_top - ImGui::GetCursorPosY() - below_h);
     section("Internet", "internet", internet_search_, net_h, &show_unreachable_);
 
     // custom address: a box like the server lists, highlighted while it is the active choice
@@ -1557,8 +1563,9 @@ void LauncherApp::RenderNetworkBrowser() {
         ImGui::PushStyleColor(ImGuiCol_Border, custom_selected_ ? kAccent : st.Colors[ImGuiCol_Border]);
         ImGui::BeginChild("custom", ImVec2(0, custom_h), ImGuiChildFlags_Borders);
         ImGui::PopStyleColor();
+        ImGui::AlignTextToFramePadding();
         ImGui::TextColored(kAccent, "Custom address");
-        ImGui::Separator();
+        ImGui::SameLine();
         ImGui::SetNextItemWidth(-1);
         enter = ImGui::InputTextWithHint("##manual", "host or host:port", manual_addr_, sizeof(manual_addr_),
                                          ImGuiInputTextFlags_EnterReturnsTrue);
