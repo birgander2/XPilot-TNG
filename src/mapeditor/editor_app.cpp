@@ -41,6 +41,13 @@ std::vector<std::string> ListFiles(const std::string& dir, std::initializer_list
 
 } // namespace
 
+bool IsLegacyMapPath(const std::string& path) {
+    fs::path p(path);
+    std::string ext = Lower(p.extension().string());
+    if (ext == ".gz") ext = Lower(p.stem().extension().string());
+    return ext == ".xp" || ext == ".xpd";
+}
+
 // ============================================================================
 // lifecycle
 // ============================================================================
@@ -202,11 +209,17 @@ bool EditorApp::OpenDocument(const std::string& path) {
                             "This is an .xpd bundle. Only the map was loaded; it will be saved as " +
                                 fs::path(path_).filename().string() + " (without embedded bitmaps).");
     }
+    if (res.was_block) {
+        // keep the original name; Save asks for an .xp2 name (see Save())
+        res.warnings.insert(res.warnings.begin(),
+                            "This is an old block map. It was converted to polygons and has to be saved "
+                            "as an .xp2 map; the original file is left unchanged.");
+    }
     stable_ = map_;
     undo_.clear();
     redo_.clear();
     stable_id_ = saved_id_ = next_id_++;
-    if (res.was_xpd) saved_id_ = -1;    // not saved in the new format yet
+    if (res.was_xpd || res.was_block) saved_id_ = -1;    // not saved in the new format yet
     dirty_pending_ = false;
     revision_++;
     ClearSelection();
@@ -241,12 +254,22 @@ bool EditorApp::SaveDocument(const std::string& path_in) {
 }
 
 void EditorApp::Save() {
-    if (path_.empty() || Lower(fs::path(path_).extension().string()) == ".xpd") {
-        snprintf(path_buf_, sizeof(path_buf_), "%s", (maps_dir_ + "/" + "newmap.xp2").c_str());
-        open_save_popup_ = true;
-    } else {
-        SaveDocument(path_);
+    if (path_.empty() || IsLegacyMapPath(path_)) OpenSaveAs();
+    else SaveDocument(path_);
+}
+
+void EditorApp::OpenSaveAs() {
+    std::string suggestion = maps_dir_ + "/newmap.xp2";
+    if (!path_.empty()) {
+        fs::path p(path_);
+        if (IsLegacyMapPath(path_)) {
+            if (Lower(p.extension().string()) == ".gz") p.replace_extension();
+            p.replace_extension(".xp2");
+        }
+        suggestion = p.string();
     }
+    snprintf(path_buf_, sizeof(path_buf_), "%s", suggestion.c_str());
+    open_save_popup_ = true;
 }
 
 void EditorApp::Guard(Pending action, const std::string& path) {
@@ -262,7 +285,7 @@ void EditorApp::RunPending() {
     switch (p) {
     case Pending::New: open_new_popup_ = true; break;
     case Pending::Open:
-        map_files_ = ListFiles(maps_dir_, {".xp2", ".xpd"});
+        map_files_ = ListFiles(maps_dir_, {".xp2", ".xpd", ".xp"});
         path_buf_[0] = 0;
         open_open_popup_ = true;
         break;
@@ -659,7 +682,7 @@ void EditorApp::StopTestPlay() {
 // ============================================================================
 
 namespace {
-const SDL_DialogFileFilter kMapFilters[] = {{"XPilot maps", "xp2;xpd;gz"}, {"All files", "*"}};
+const SDL_DialogFileFilter kMapFilters[] = {{"XPilot maps", "xp2;xp;xpd;gz"}, {"All files", "*"}};
 }
 
 void SDLCALL EditorApp::OnOpenDialog(void* ud, const char* const* files, int) {

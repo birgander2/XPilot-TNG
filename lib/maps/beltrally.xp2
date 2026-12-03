@@ -14,6 +14,7 @@
 <Option name="limitedLives" value="no"/>
 <Option name="gravity" value="0"/>
 <Option name="friction" value="0.02"/>
+<Option name="shipMass" value="10"/>
 <Option name="smartBotType" value="race"/>
 <Option name="maxRobots" value="0"/>
 <Option name="maxSmartRobots" value="4"/>
@@ -26,8 +27,8 @@
 <Option name="asteroidsWallBounce" value="yes"/>
 <Option name="objectWallBounceBrakeFactor" value="0.97"/>
 <Option name="maxObjectWallBounceSpeed" value="60"/>
-<Option name="asteroidProb" value="8e-9"/>
-<Option name="maxAsteroidDensity" value="0.0011"/>
+<Option name="asteroidProb" value="1.2e-8"/>
+<Option name="maxAsteroidDensity" value="0.0016"/>
 <Option name="asteroidConcentratorRadius" value="5"/>
 <Option name="asteroidItemProb" value="0.35"/>
 <Option name="asteroidMaxItems" value="1"/>

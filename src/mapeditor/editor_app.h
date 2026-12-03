@@ -17,6 +17,9 @@ struct EditorFonts {
     ImFont* small = nullptr;
 };
 
+// Old formats the editor reads but never writes (.xp block maps, .xpd bundles).
+bool IsLegacyMapPath(const std::string& path);
+
 class EditorApp {
 public:
     EditorApp(SDL_Window* window, SDL_Renderer* renderer, const std::string& app_dir);
@@ -50,6 +53,7 @@ private:
     bool OpenDocument(const std::string& path);
     bool SaveDocument(const std::string& path);
     void Save();                        // Save, or Save As if untitled
+    void OpenSaveAs();                  // Save As popup with a suggested .xp2 name
     bool Modified() const { return dirty_pending_ || stable_id_ != saved_id_; }
     void Guard(Pending action, const std::string& path = "");   // asks about unsaved changes first
     void RunPending();

@@ -11,9 +11,11 @@ struct LoadResult {
     std::string error;
     std::vector<std::string> warnings;  // things that were dropped or look broken
     bool was_xpd = false;               // .xpd bundle: only the XML part was read
+    bool was_block = false;             // old block map, converted to polygons
 };
 
 // Reads .xp2 files (plain or gzip compressed) and the map part of .xpd bundles.
+// Old block maps (.xp, also inside .xpd) are converted to polygons on the fly.
 LoadResult LoadMap(const std::string& path, Map& out);
 
 std::string SerializeMap(const Map& map);

@@ -23,6 +23,7 @@ android/
 
 # Local notes
 /IDEAS
+/CONCEPTS/
 build-deb/
 dist-deb/
 build-asan/
@@ -33,13 +34,19 @@ __pycache__/
 .claude/settings.local.json
 build_linux.sh
 build_src.sh
-XPilot-TNG_Sources.tgz
-XPilot-TNG_Linux.tgz
+build_docker.sh
+build_deb.sh
+build_appimage.sh   
+XPilot-TNG_*.tgz
 
 # Windows cross build (build_win.sh)
 build-win/
-XPilot-TNG_windows.zip
+XPilot-TNG_*windows*.zip
 build_win.sh
 build_docker.sh
 Dockerfile
 .dockerignore
+
+# AppImage (build_appimage.sh)
+build-appimage/
+XPilot-TNG_*.AppImage
