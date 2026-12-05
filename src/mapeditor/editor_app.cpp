@@ -295,22 +295,33 @@ void EditorApp::RunPending() {
     }
 }
 
+// Per-user editor data: $XDG_DATA_HOME/xpilot-tng/mapeditor/ (like the
+// server's learned data), %APPDATA%\xpilot-tng\mapeditor\ on Windows.
+// Empty if unknown.
+static std::string RecentFile() {
+    char* pref = SDL_GetPrefPath("", "xpilot-tng");
+    if (!pref) return {};
+    const fs::path dir = fs::path(pref) / "mapeditor";
+    SDL_free(pref);
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    return (dir / "recent.txt").string();
+}
+
 void EditorApp::LoadRecent() {
     recent_.clear();
-    char* pref = SDL_GetPrefPath("XPilot-TNG", "mapeditor");
-    if (!pref) return;
-    std::ifstream f(std::string(pref) + "recent.txt");
-    SDL_free(pref);
+    const std::string path = RecentFile();
+    if (path.empty()) return;
+    std::ifstream f(path);
     std::string line;
     while (std::getline(f, line))
         if (!line.empty() && recent_.size() < kMaxRecent) recent_.push_back(line);
 }
 
 void EditorApp::SaveRecent() const {
-    char* pref = SDL_GetPrefPath("XPilot-TNG", "mapeditor");
-    if (!pref) return;
-    std::ofstream f(std::string(pref) + "recent.txt", std::ios::trunc);
-    SDL_free(pref);
+    const std::string path = RecentFile();
+    if (path.empty()) return;
+    std::ofstream f(path, std::ios::trunc);
     for (const auto& r : recent_) f << r << "\n";
 }
 
