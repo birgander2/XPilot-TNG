@@ -1097,6 +1097,7 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
     int i;
     uint64_t conn_bit;
     const char sender[] = "[*Server notice*]";
+    const char *notice;
 
     if (BIT(world->rules->mode, TEAM_PLAY)) {
 	if (connp->team < 0 || connp->team >= MAX_TEAMS
@@ -1304,8 +1305,8 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
     if (options.greeting)
 	Set_player_message_f(pl, "%s [*Server greeting*]", options.greeting);
 
-    if (connp->version < TNG_FIRST_VERSION) {
-	Set_player_message(pl, LEGACY_CLIENT_NOTICE);
+    if ((notice = Legacy_notice(connp)) != NULL) {
+	Set_player_message(pl, notice);
 	connp->legacy_note_loop = frame_loops + LEGACY_NOTICE_INTERVAL;
     }
 
@@ -1816,6 +1817,20 @@ int Send_timing(connection_t *connp, int id, int check, int round)
 	num_checks = world->NumChecks;
     return Packet_printf(&connp->c, "%c%hd%hu", PKT_TIMING,
 			 id, round * num_checks + check);
+}
+
+/*
+ * Periodic notice for connections without the TNG protocol: on block maps
+ * everybody runs the old protocol (even TNG clients cannot be told apart),
+ * on polygon maps only old clients get the update hint.
+ */
+const char *Legacy_notice(const connection_t *connp)
+{
+    if (!is_polygon_map)
+	return LEGACY_BLOCKMAP_NOTICE;
+    if (connp->version < TNG_FIRST_VERSION)
+	return LEGACY_CLIENT_NOTICE;
+    return NULL;
 }
 
 /*

@@ -54,6 +54,7 @@ int Send_score(connection_t *connp, int id, double score,
 	       int life, int mychar, int alliance);
 int Send_score_object(connection_t *connp, double score, clpos_t pos, const char *string);
 int Send_timing(connection_t *connp, int id, int check, int round);
+const char *Legacy_notice(const connection_t *connp);
 int Send_base(connection_t *connp, int id, int num);
 int Send_fuel(connection_t *connp, int num, double fuel);
 int Send_cannon(connection_t *connp, int num, int dead_ticks);
