@@ -2,7 +2,7 @@
 
 ## 5.1.1 
 
-- Mapeditor: Reads now block maps (converts them to polygon style)
+- Mapeditor: Now reads block maps (converts them to polygon style)
 - Server: Robot team base switches randomly when server is idle (with robotTeam=-1)
 - Launcher: Improved server info in network browser
 - Server: Fixed missiles navigation bug (swaped axes) and adapted it to polygon maps

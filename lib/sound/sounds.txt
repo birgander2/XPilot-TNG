@@ -43,6 +43,7 @@ mine_pack_pickup		waiting.wav
 mirror_pickup			waiting.wav
 #nuke_explosion			pain_stop.au|hasta_la_vista.au
 #nuke_launch 			boathorn.au|Time_of_Purification.au
+nuke_explosion		nuke_explosion.wav
 object_explosion		lboom.wav
 phasing_device_pickup	waiting.wav
 phasing_off				confirm.wav
