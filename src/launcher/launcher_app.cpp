@@ -1467,7 +1467,12 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
             custom_selected_ = false;
         }
         if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0) && !launching_) PlaySelectedNetwork();
-        if (ImGui::IsItemHovered() && !e.author.empty()) ImGui::SetTooltip("Map by %s", e.author.c_str());
+        if (ImGui::IsItemHovered()) {
+            // Internet list: meta server playlist names the human players currently in the game
+            const std::string nicks = PlayerNicks(e.playlist);
+            if (!nicks.empty()) ImGui::SetTooltip("Currently playing: %s", nicks.c_str());
+            else if (!e.author.empty()) ImGui::SetTooltip("Map by %s", e.author.c_str());
+        }
         ImGui::SameLine(0, 0);
         ImGui::TextUnformatted(e.host.c_str());
         if (e.port != kDefaultServerPort) { ImGui::SameLine(0, 0); ImGui::TextDisabled(":%d", e.port); }
