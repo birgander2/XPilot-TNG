@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -19,7 +20,24 @@ struct ServerEntry {
     int teambases = 0;     // bases that belong to a team (0 = no teams)
     int fps = 0;
     int ping_ms = -1;      // -1 = unknown / no answer
+    // Internet only (meta server data)
+    std::string mapsize;   // "WxH" in blocks
+    std::string sound;     // "yes" / "no"
+    std::string freebases; // "=5" without teams, else "team=free,..."
+    std::string playlist;  // "name=user@host{team},..."
+    long uptime = -1;      // seconds since server start, -1 = unknown
+    int queue = 0;         // players waiting to get in
+    bool timing = false;   // race mode
 };
+
+// Visible server options and their current values ("name" -> "value") via OPTION_LIST on the
+// contact port. Empty if the server does not answer. Blocks up to ~2 s, call from a worker thread.
+std::map<std::string, std::string> QueryServerOptions(const std::string& ip, int port);
+
+// Bots playing right now, from the player list of the status reply: "classic" or the smart bot
+// type ("smart", "fight", "ball", "race", ...) -> count. *ok is false if the server did not answer.
+// Blocks up to ~1.5 s, call from a worker thread.
+std::map<std::string, int> QueryRunningBots(const std::string& ip, int port, bool* ok);
 
 // Background lookup of servers. LAN: UDP broadcast, Internet: meta server list.
 // Start() returns immediately; poll Snapshot() / Busy() from the UI thread.

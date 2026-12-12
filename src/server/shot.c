@@ -1502,6 +1502,32 @@ void Update_torpedo(torpobject_t *torp)
     torp->vel.y += acc * tsin(torp->missile_dir);
 }
 
+/*
+ * Polygon based obstacle test for missile navigation: would the missile
+ * collide with something at pixel position (px, py)? Wormholes are not
+ * obstacles; outside a non-wrapping map counts as wall.
+ */
+static bool Missile_wall_at(missileobject_t *missile, double px, double py)
+{
+    clpos_t pos;
+    group_t *gp;
+    int group;
+
+    pos.cx = PIXEL_TO_CLICK(px);
+    pos.cy = PIXEL_TO_CLICK(py);
+    if (BIT(world->rules->mode, WRAP_PLAY))
+	pos = World_wrap_clpos(pos);
+    else if (!World_contains_clpos(pos))
+	return true;
+
+    group = is_inside(pos.cx, pos.cy, NONBALL_BIT | HITMASK(missile->team),
+		      OBJ_PTR(missile));
+    if (group == NO_GROUP)
+	return false;
+    gp = groupptr_by_id(group);
+    return !(gp != NULL && gp->type == WORMHOLE);
+}
+
 void Update_missile(missileobject_t *missile)
 {
     player_t *pl;
@@ -1662,14 +1688,17 @@ void Update_missile(missileobject_t *missile)
 
     {
 	double x, y, vx, vy;
-	int i, xi, yi, j, freemax, k, foundw;
-	static struct {
+	int i, j, freemax, k, foundw;
+	static const struct {
 	    int dx, dy;
 	} sur[8] = {
 	    {1,0}, {1,1}, {0,1}, {-1,1}, {-1,0}, {-1,-1}, {0,-1}, {1,-1}
 	};
-	blkpos_t sbpos;
 
+	/*
+	 * Look ahead along the current course in half block steps and
+	 * slow down if a wall is coming up before the target.
+	 */
 #define BLOCK_PARTS 2
 	vx = missile->vel.x;
 	vy = missile->vel.y;
@@ -1680,76 +1709,40 @@ void Update_missile(missileobject_t *missile)
 	foundw = 0;
 
 	for (i = SMART_SHOT_LOOK_AH; i > 0 && foundw == 0; i--) {
-	    xi = (int)((x += vx) / BLOCK_SZ);
-	    yi = (int)((y += vy) / BLOCK_SZ);
-	    if (BIT(world->rules->mode, WRAP_PLAY)) {
-		if (xi < 0) xi += world->x;
-		else if (xi >= world->x) xi -= world->x;
-		if (yi < 0) yi += world->y;
-		else if (yi >= world->y) yi -= world->y;
-	    }
-	    if (xi < 0 || xi >= world->x || yi < 0 || yi >= world->y)
-		break;
-
-	    /*
-	     * kps -
-	     * Someone please write polygon based missile navigation code.
-	     */
-
-	    switch(world->block[xi][yi]) {
-	    case TARGET:
-	    case TREASURE:
-	    case FUEL:
-	    case FILLED:
-	    case REC_LU:
-	    case REC_RU:
-	    case REC_LD:
-	    case REC_RD:
-	    case CANNON:
+	    x += vx;
+	    y += vy;
+	    if (Missile_wall_at(missile, x, y)) {
 		if (range > (SMART_SHOT_LOOK_AH-i)*(BLOCK_SZ/BLOCK_PARTS)) {
 		    if (shot_speed > SMART_SHOT_MIN_SPEED)
 			shot_speed -= acc * (SMART_SHOT_DECFACT+1);
 		}
 		foundw = 1;
-		break;
-	    default:
-		break;
 	    }
 	}
 
-	i = ((int)(missile->missile_dir * 8 / RES)&7) + 8;
-	sbpos = Clpos_to_blkpos(missile->pos);
-	xi = sbpos.bx;
-	yi = sbpos.by;
+	/*
+	 * Probe the 8 directions one block around the missile, centered
+	 * on its current heading, and steer towards the freest one if the
+	 * way ahead is not clear.
+	 */
+	i = ((missile->missile_dir * 8 + RES / 2) / RES & 7) + 8;
+	x = CLICK_TO_PIXEL(missile->pos.cx);
+	y = CLICK_TO_PIXEL(missile->pos.cy);
 
 	for (j = 2, angle = -1, freemax = 0; j >= -2; --j) {
-	    int si, xt, yt;
+	    int si;
 
-	    for (si=1, k=0; si >= -1; --si) {
-		xt = xi + sur[(i+j+si)&7].dx;
-		yt = yi + sur[(i+j+si)&7].dy;
+	    for (si = 1, k = 0; si >= -1; --si) {
+		int d = (i + j + si) & 7;
+		double f = (sur[d].dx && sur[d].dy) ? BLOCK_SZ * 0.7071
+						    : BLOCK_SZ;
 
-		if (xt >= 0 && xt < world->x && yt >= 0 && yt < world->y) {
-
-		    switch (world->block[xt][yt]) {
-		    case TARGET:
-		    case TREASURE:
-		    case FUEL:
-		    case FILLED:
-		    case REC_LU:
-		    case REC_RU:
-		    case REC_LD:
-		    case REC_RD:
-		    case CANNON:
-			if (!si)
-			    k = -32;
-			break;
-		    default:
-			++k;
-			break;
-		    }
-		}
-
+		if (Missile_wall_at(missile, x + sur[d].dx * f,
+				    y + sur[d].dy * f)) {
+		    if (!si)
+			k = -32;
+		} else
+		    ++k;
 	    }
 	    if (k > freemax
 		|| (k == freemax
@@ -1764,22 +1757,8 @@ void Update_missile(missileobject_t *missile)
 	    }
 	}
 
-	if (angle >= 0) {
-	    i = angle&7;
-	    a = Wrap_findDir(
-		(yi + sur[i].dy) * BLOCK_SZ - (CLICK_TO_PIXEL(missile->pos.cy)
-					       + 2 * missile->vel.y),
-		(xi + sur[i].dx) * BLOCK_SZ - (CLICK_TO_PIXEL(missile->pos.cx)
-					       - 2 * missile->vel.x));
-	    theta = MOD2((int) (a + 0.5), RES);
-#ifdef SHOT_EXTRA_SLOWDOWN
-	    if (!foundw && range > (SHOT_LOOK_AH-i) * BLOCK_SZ) {
-		if (shot_speed
-		    > (SMART_SHOT_MIN_SPEED + SMART_SHOT_MAX_SPEED)/2)
-		    shot_speed -= SMART_SHOT_DECC+SMART_SHOT_ACC;
-	    }
-#endif
-	}
+	if (angle >= 0)
+	    theta = (angle & 7) * (RES / 8);
     }
     angle = theta;
 

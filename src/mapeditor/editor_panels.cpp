@@ -287,11 +287,7 @@ void EditorApp::DrawMenuBar() {
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Save", "Ctrl+S")) Save();
-        if (ImGui::MenuItem("Save as...", "Ctrl+Shift+S")) {
-            snprintf(path_buf_, sizeof(path_buf_), "%s",
-                     path_.empty() ? (maps_dir_ + "/newmap.xp2").c_str() : path_.c_str());
-            open_save_popup_ = true;
-        }
+        if (ImGui::MenuItem("Save as...", "Ctrl+Shift+S")) OpenSaveAs();
         ImGui::Separator();
         if (ImGui::MenuItem("Quit", "Ctrl+Q")) RequestQuit();
         ImGui::EndMenu();
@@ -1562,7 +1558,7 @@ void EditorApp::DrawPopups() {
             }
         }
         ImGui::SetNextItemWidth(-110);
-        if (ImGui::InputTextWithHint("##path", "Path to an .xp2 file", path_buf_, sizeof(path_buf_),
+        if (ImGui::InputTextWithHint("##path", "Path to an .xp2 or .xp file", path_buf_, sizeof(path_buf_),
                                      ImGuiInputTextFlags_EnterReturnsTrue))
             open_now = path_buf_;
         ImGui::SameLine();
@@ -1593,8 +1589,8 @@ void EditorApp::DrawPopups() {
         std::error_code ec;
         if (path_buf_[0] && fs::exists(path_buf_, ec) && path_buf_ != path_)
             ImGui::TextColored(kWarn, "The file exists and will be overwritten.");
-        if (Lower(fs::path(path_buf_).extension().string()) == ".xpd")
-            ImGui::TextColored(kWarn, "Use the .xp2 extension; .xpd bundles cannot be written.");
+        const bool legacy = IsLegacyMapPath(path_buf_);
+        if (legacy) ImGui::TextColored(kWarn, "Use the .xp2 extension; .xp and .xpd maps cannot be written.");
         ImGui::Spacing();
         go |= ImGui::Button("Save", ImVec2(120, 0));
         ImGui::SameLine();
@@ -1602,7 +1598,7 @@ void EditorApp::DrawPopups() {
             pending_ = Pending::None;
             ImGui::CloseCurrentPopup();
         }
-        if (go && path_buf_[0] && Lower(fs::path(path_buf_).extension().string()) != ".xpd") {
+        if (go && path_buf_[0] && !legacy) {
             ImGui::CloseCurrentPopup();
             SaveDocument(path_buf_);
         }
@@ -1828,8 +1824,7 @@ void EditorApp::HandleShortcuts() {
         if (pressed(ImGuiKey_O)) Guard(Pending::Open);
         if (pressed(ImGuiKey_S)) {
             if (shift) {
-                snprintf(path_buf_, sizeof(path_buf_), "%s", path_.empty() ? (maps_dir_ + "/newmap.xp2").c_str() : path_.c_str());
-                open_save_popup_ = true;
+                OpenSaveAs();
             } else {
                 Save();
             }

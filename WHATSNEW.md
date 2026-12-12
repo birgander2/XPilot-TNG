@@ -1,5 +1,14 @@
 # What's new
 
+## 5.1.1 
+
+- Mapeditor: Now reads block maps (converts them to polygon style)
+- Server: Robot team base switches randomly when server is idle (with robotTeam=-1)
+- Launcher: Improved server info in network browser
+- Server: Fixed missiles navigation bug (swaped axes) and adapted it to polygon maps
+- Server: Racebots now can deal with asteroids (plus a new racemap)
+- Client: Added FX effects for asteroids and debris
+
 ## 5.1.0 (2026-11-14)
 
 - **Modern FX graphics** – the client got a full effects layer (switch back to the classic look anytime in the launcher)

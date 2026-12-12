@@ -851,9 +851,9 @@ static void Update_players(void)
 #endif
 
 	if (pl->conn != NULL
-	    && pl->conn->version < TNG_FIRST_VERSION
-	    && frame_loops >= pl->conn->legacy_note_loop) {
-	    Set_player_message(pl, LEGACY_CLIENT_NOTICE);
+	    && frame_loops >= pl->conn->legacy_note_loop
+	    && Legacy_notice(pl->conn) != NULL) {
+	    Set_player_message(pl, Legacy_notice(pl->conn));
 	    pl->conn->legacy_note_loop = frame_loops + LEGACY_NOTICE_INTERVAL;
 	}
 

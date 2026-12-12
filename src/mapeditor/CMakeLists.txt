@@ -16,6 +16,7 @@ add_executable(xpilot-tng-mapeditor
     editor_panels.cpp
     map_model.cpp
     map_io.cpp
+    block_convert.cpp
     option_catalog.cpp
     ${PROJECT_SOURCE_DIR}/src/launcher/process_manager.cpp
     ${imgui_SOURCE_DIR}/imgui.cpp

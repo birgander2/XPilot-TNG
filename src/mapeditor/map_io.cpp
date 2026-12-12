@@ -1,6 +1,8 @@
 #include "map_io.h"
+#include "block_convert.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -442,6 +444,7 @@ LoadResult LoadMap(const std::string& path, Map& out) {
     if (data.compare(0, 4, "XPD ") == 0) {
         size_t pos = data.find('\n');
         bool found = false;
+        size_t first_begin = 0, first_length = 0;   // block map bundles: the entry with mapData
         while (pos != std::string::npos && pos + 1 < data.size()) {
             const size_t eol = data.find('\n', pos + 1);
             if (eol == std::string::npos) break;
@@ -450,6 +453,14 @@ LoadResult LoadMap(const std::string& path, Map& out) {
             if (std::sscanf(data.substr(pos + 1, eol - pos - 1).c_str(), "%511s %u", name, &len) != 2) break;
             const size_t start = eol + 1;
             len = unsigned(std::min<size_t>(len, data.size() - start));
+            if (first_length == 0) {
+                std::string entry = data.substr(start, len);
+                for (char& c : entry) c = char(std::tolower(static_cast<unsigned char>(c)));
+                if (entry.find("mapdata") != std::string::npos) {
+                    first_begin = start;
+                    first_length = len;
+                }
+            }
             if (data.compare(start, 10, "<XPilotMap") == 0) {
                 begin = start;
                 length = len;
@@ -458,11 +469,30 @@ LoadResult LoadMap(const std::string& path, Map& out) {
             }
             pos = start + len - 1;     // the next header follows the entry data
         }
-        if (!found) {
+        if (found) {
+            res.was_xpd = true;
+        } else if (first_length > 0) {
+            begin = first_begin;
+            length = first_length;
+        } else {
             res.error = "No map found in the .xpd bundle.";
             return res;
         }
-        res.was_xpd = true;
+    }
+
+    // Anything that does not start like XML is taken as an old block map and
+    // converted to polygons first.
+    const size_t first = data.find_first_not_of(" \t\r\n", begin);
+    if (first == std::string::npos || first >= begin + length || data[first] != '<') {
+        std::string xml, err;
+        if (!ConvertBlockMap(data.substr(begin, length), xml, err)) {
+            res.error = err;
+            return res;
+        }
+        data = std::move(xml);
+        begin = 0;
+        length = data.size();
+        res.was_block = true;
     }
 
     Map map;

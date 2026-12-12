@@ -1,6 +1,9 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
+#include <map>
+#include <thread>
 #include <string>
 #include <vector>
 #include <SDL3/SDL.h>
@@ -89,6 +92,8 @@ private:
     void StartLocalGame(bool force = false);
     void JoinRunningServer();
     void RenderRunningServerPopup();
+    void RenderServerInfoPopup();
+    void UpdateDetailsFetch();         // poll / start the option + player queries for info_entry_
     void StartServerMode();
     void ApplyServerModeSettings(OptionsManager& opts) const;
     std::string ServerCommandLine() const;
@@ -139,6 +144,17 @@ private:
     bool launching_ = false;          // local game: waiting for server / client
     bool quit_ = false;
     bool open_running_popup_ = false;
+    bool open_info_popup_ = false;
+    ServerEntry info_entry_;          // server shown in the info popup (copy, the list may refresh)
+    // server details for the info popup, "ip:port" -> options (OPTION_LIST) / bots playing
+    std::map<std::string, std::map<std::string, std::string>> fetched_opts_;
+    std::map<std::string, std::map<std::string, int>> fetched_bots_;   // only if the server answered
+    std::thread details_thread_;
+    std::atomic<bool> details_busy_{false};
+    std::string details_key_;                          // server the running / last query is for
+    std::map<std::string, std::string> details_opts_;  // written by the worker thread
+    std::map<std::string, int> details_bots_;          // written by the worker thread
+    bool details_bots_ok_ = false;                     // written by the worker thread
     bool open_quit_popup_ = false;
     void RenderAbout();
     bool open_leave_profile_popup_ = false;

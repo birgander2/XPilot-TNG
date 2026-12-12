@@ -68,7 +68,8 @@
 /*
  * Maximum roundtrip time taken as serious for rountrip time calculations.
  */
-#define LEGACY_CLIENT_NOTICE	"You are using an old legacy client. Update it for full functionality: https://xpilot.nought.de [*Server notice*]"
+#define LEGACY_CLIENT_NOTICE	"Your client does not support the TNG protocol, some features (voice chat, highscores, ...) are unavailable. [*Server notice*]"
+#define LEGACY_BLOCKMAP_NOTICE	"Server is running a legacy block map (.xp). Some TNG features (voice chat, highscores, ...) are unavailable. [*Server notice*]"
 #define LEGACY_NOTICE_INTERVAL	(5 * 60 * FPS)
 
 #define MAX_RTT			(FPS + 1)

@@ -385,9 +385,10 @@ The bot counts the checkpoint passes left (`raceLaps` × checkpoints + the start
 
 ### Defence
 
-- Shots and ships are dodged by the flight model.
+- Shots and ships are dodged by the flight model, and so are asteroids (and wreckage) when they kill on contact (`asteroidCollisionMayKill`, `wreckageCollisionMayKill`), each with its own size.
 - The shield goes up (when the bot has one) against a hit or ram the best plan cannot avoid, and whenever the ship heads for a wall within two ticks at a speed only a shield survives.
 - Players who shoot at the bot, push it or kill it count as attackers for a few seconds. The bot shoots back at them when the shot would hit and the line is free, and turns towards them only when it costs little. It does not start fights: racebots leave each other alone.
+- An asteroid on a collision course within about two seconds is shot at when the shot from the current heading would hit it: breaking it up clears the way.
 
 ### Learning
 

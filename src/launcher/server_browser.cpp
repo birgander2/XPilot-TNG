@@ -97,6 +97,7 @@ constexpr int kLanPortCount = 100;          // LAN search also probes kServerPor
 constexpr int kMetaProgPort = 4401;         // META_PROG_PORT in client/meta.h
 constexpr uint32_t kMagic = (0x4F15u << 16) | 0xF4EDu;   // POLYGON_VERSION, MAGIC_WORD
 constexpr uint8_t kReportStatus = 0x21;     // REPORT_STATUS_pack
+constexpr uint8_t kOptionList = 0x28;       // OPTION_LIST_pack
 constexpr uint8_t kContact = 0x31;          // CONTACT_pack
 constexpr int kMetaFields = 18;             // NUM_META_DATA_FIELDS
 constexpr int kMaxPerIp = 5;                // a single host can flood the meta server list
@@ -345,12 +346,106 @@ bool ParseMetaLine(const std::string& line, ServerEntry* e) {
     e->status = f[7];
     e->bases = std::atoi(f[8].c_str());
     e->fps = std::atoi(f[9].c_str());
+    e->mapsize = f[5];
+    e->playlist = f[10];
+    e->sound = f[11];
+    e->uptime = f[12].empty() ? -1 : std::atol(f[12].c_str());
     e->teambases = std::atoi(f[13].c_str());
+    e->timing = std::atoi(f[14].c_str()) != 0;
     e->ip = f[15];
+    e->freebases = f[16];
+    e->queue = std::atoi(f[17].c_str());
     return true;
 }
 
 }  // namespace
+
+std::map<std::string, std::string> QueryServerOptions(const std::string& ip, int port) {
+    std::map<std::string, std::string> opts;
+#ifdef _WIN32
+    if (!NetInit()) return opts;
+#endif
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(uint16_t(port));
+    if (inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) != 1) return opts;
+    int fd = OpenUdp(false);
+    if (fd < 0) return opts;
+    const std::string pkt = BuildPacket(kOptionList);
+    sendto(fd, pkt.data(), pkt.size(), 0, reinterpret_cast<sockaddr*>(&addr), sizeof addr);
+
+    // The list comes in several packets of "name:value\0" strings; stop after a short silence.
+    auto start = Clock::now(), last = start;
+    while (ElapsedMs(start) < 2000 && ElapsedMs(last) < (opts.empty() ? 1500 : 300)) {
+        if (PollOne(fd, POLLIN, 20) <= 0) continue;
+        char buf[8192];
+        int n = int(recv(fd, buf, sizeof buf, 0));
+        if (n < 6) continue;
+        uint32_t magic_lo = (uint32_t(uint8_t(buf[2])) << 8) | uint8_t(buf[3]);   // MAGIC_WORD
+        if (magic_lo != (kMagic & 0xFFFF) || uint8_t(buf[4]) != kOptionList || buf[5] != 0) continue;
+        last = Clock::now();
+        for (int i = 6; i < n;) {
+            const char* s = buf + i;
+            size_t len = strnlen(s, size_t(n - i));
+            std::string item(s, len);
+            size_t colon = item.find(':');
+            if (colon != std::string::npos) opts[item.substr(0, colon)] = item.substr(colon + 1);
+            i += int(len) + 1;
+        }
+    }
+    CloseSocket(fd);
+    return opts;
+}
+
+std::map<std::string, int> QueryRunningBots(const std::string& ip, int port, bool* ok) {
+    std::map<std::string, int> bots;
+    *ok = false;
+#ifdef _WIN32
+    if (!NetInit()) return bots;
+#endif
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(uint16_t(port));
+    if (inet_pton(AF_INET, ip.c_str(), &addr.sin_addr) != 1) return bots;
+    int fd = OpenUdp(false);
+    if (fd < 0) return bots;
+    const std::string pkt = BuildPacket(kReportStatus);
+    auto start = Clock::now();
+    for (int attempt = 0; attempt < 3 && !*ok; attempt++) {
+        sendto(fd, pkt.data(), pkt.size(), 0, reinterpret_cast<sockaddr*>(&addr), sizeof addr);
+        auto sent = Clock::now();
+        while (!*ok && ElapsedMs(sent) < 500 && ElapsedMs(start) < 1500) {
+            if (PollOne(fd, POLLIN, 20) <= 0) continue;
+            char buf[8192];
+            int n = int(recv(fd, buf, sizeof buf, 0));
+            ServerEntry dummy;
+            if (n <= 0 || !ParseStatusReply(buf, n, kReportStatus, &dummy)) continue;
+            *ok = true;
+            // player lines (server.c Server_info): "NN... <mychar><team> <name...>@<host>"
+            // robots: mychar 'R' (classic) or 'S' (smart); smart types use host "<type>bot.from.hell"
+            const std::string text(buf + 6, size_t(n - 6));
+            size_t b = 0;
+            while (b < text.size()) {
+                size_t eol = text.find('\n', b);
+                std::string line = text.substr(b, eol == std::string::npos ? std::string::npos : eol - b);
+                b = eol == std::string::npos ? text.size() : eol + 1;
+                if (line.size() < 8 || line.compare(2, 4, "... ") != 0) continue;
+                const char mychar = line[6];
+                size_t at = line.rfind('@');
+                std::string host = at == std::string::npos ? "" : line.substr(at + 1);
+                const std::string suffix = "bot.from.hell";
+                if (host.size() > suffix.size() && host.compare(host.size() - suffix.size(), suffix.size(), suffix) == 0)
+                    bots[host.substr(0, host.size() - suffix.size())]++;
+                else if (mychar == 'S')
+                    bots["smart"]++;
+                else if (mychar == 'R')
+                    bots["classic"]++;
+            }
+        }
+    }
+    CloseSocket(fd);
+    return bots;
+}
 
 ServerSearch::~ServerSearch() {
     cancel_ = true;

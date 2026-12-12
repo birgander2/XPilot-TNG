@@ -1588,6 +1588,8 @@ void Delete_player(player_t *pl)
 
     GetIndArray[id] = NO_IND;
     release_ID(id);
+
+    Reroll_robot_team();
 }
 
 void Add_spectator(player_t *pl)

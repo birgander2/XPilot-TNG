@@ -131,6 +131,7 @@ static int Receive_voice(connection_t *connp);
 static int Receive_highscore_done(connection_t *connp);
 
 static int Send_motd(connection_t *connp);
+static void Send_motd_as_messages(player_t *pl);
 
 #define MAX_SELECT_FD			(sizeof(int) * 8 - 1)
 #define MAX_RELIABLE_DATA_PACKET_SIZE	1024
@@ -1097,6 +1098,7 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
     int i;
     uint64_t conn_bit;
     const char sender[] = "[*Server notice*]";
+    const char *notice;
 
     if (BIT(world->rules->mode, TEAM_PLAY)) {
 	if (connp->team < 0 || connp->team >= MAX_TEAMS
@@ -1287,6 +1289,7 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
 	else
 	    Set_message_f("%s (%s) has entered \"%s\", made by %s.",
 			  pl->name, pl->username, world->name, world->author);
+	Send_motd_as_messages(pl);
     }
 
     /*
@@ -1304,8 +1307,8 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
     if (options.greeting)
 	Set_player_message_f(pl, "%s [*Server greeting*]", options.greeting);
 
-    if (connp->version < TNG_FIRST_VERSION) {
-	Set_player_message(pl, LEGACY_CLIENT_NOTICE);
+    if ((notice = Legacy_notice(connp)) != NULL) {
+	Set_player_message(pl, notice);
 	connp->legacy_note_loop = frame_loops + LEGACY_NOTICE_INTERVAL;
     }
 
@@ -1816,6 +1819,20 @@ int Send_timing(connection_t *connp, int id, int check, int round)
 	num_checks = world->NumChecks;
     return Packet_printf(&connp->c, "%c%hd%hu", PKT_TIMING,
 			 id, round * num_checks + check);
+}
+
+/*
+ * Periodic notice for connections without the TNG protocol: on block maps
+ * everybody runs the old protocol (even TNG clients cannot be told apart),
+ * on polygon maps only old clients get the update hint.
+ */
+const char *Legacy_notice(const connection_t *connp)
+{
+    if (!is_polygon_map)
+	return LEGACY_BLOCKMAP_NOTICE;
+    if (connp->version < TNG_FIRST_VERSION)
+	return LEGACY_CLIENT_NOTICE;
+    return NULL;
 }
 
 /*
@@ -3093,6 +3110,33 @@ static int Get_motd(char *buf, int offset, int maxlen, int *size_ptr)
 
     memcpy(buf, motd_buf + offset, (size_t)maxlen);
     return maxlen;
+}
+
+/*
+ * Show the MOTD to a newly joined player as chat messages, one per line.
+ */
+static void Send_motd_as_messages(player_t *pl)
+{
+    static const char tag[] = " [*MOTD*]";	/* trailing [..] = talk message (top) */
+    char buf[1024], line[MSG_LEN];
+    int len, i, n = 0;
+
+    if (pl->conn == NULL)
+	return;
+    len = Get_motd(buf, 0, (int)sizeof(buf) - 1, NULL);
+    if (len <= 0)
+	return;
+    buf[len] = '\0';
+    for (i = 0; i <= len; i++) {
+	if (buf[i] == '\n' || buf[i] == '\r' || buf[i] == '\0') {
+	    if (n > 0) {
+		strlcpy(line + n, tag, sizeof(line) - n);
+		Set_player_message(pl, line);
+		n = 0;
+	    }
+	} else if (n < MSG_LEN - 1 - (int)sizeof(tag))
+	    line[n++] = buf[i];
+    }
 }
 
 /*

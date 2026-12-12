@@ -46,7 +46,7 @@
 <Option name="minsmartrobots" value="0"/>
 <Option name="smartBotType" value="ball"/>
 <Option name="smartRobotLevel" value="50"/>
-<Option name="robotteam" value="2"/>
+<Option name="robotteam" value="-1"/>
 <Option name="restrictrobots" value="yes"/>
 <Option name="reserverobotteam" value="yes"/>
 <Option name="botsmatchhumans" value="yes"/>

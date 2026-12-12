@@ -443,7 +443,9 @@ static option_desc opts[] = {
 	&options.robotTeam,
 	valInt,
 	tuner_dummy,
-	"Team to use for robots.\n",
+	"Team to use for robots.\n"
+	"-1 picks a random team with bases, and a new one whenever the\n"
+	"game is empty (no humans, no robots).\n",
 	OPT_ORIGIN_ANY | OPT_VISIBLE
     },
     {
