@@ -330,6 +330,8 @@ extern struct options {
     bool	ballStyles;
     bool	ignoreMaxFPS;
     bool	voiceChat;
+    bool	allowSpectators;
+    bool	showSpectators;
     bool	voiceTeamOnly;
     double	voiceRange;
     double	voiceTeamRange;

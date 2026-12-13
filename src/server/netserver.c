@@ -142,6 +142,7 @@ static void Send_motd_as_messages(player_t *pl);
 
 static connection_t	*Conn = NULL;
 static int		max_connections = 0;
+static int		spectator_conn_start = 0;	/* first spectator slot */
 static setup_t		*Setup = NULL;
 static setup_t		*TngSetup = NULL;	/* Setup + map objects, for TNG clients */
 static setup_t		*Oldsetup = NULL;
@@ -361,9 +362,15 @@ int Setup_net_server(void)
      * the select(2) call minus those for stdin, stdout, stderr,
      * the contact socket, and the socket for the resolver library routines.
      */
-    max_connections
-	= MIN(MIN((int)MAX_SELECT_FD - 5, MAX_CONN_BITS),
-	      options.playerLimit_orig + MAX_SPECTATORS * !!rplayback);
+    /*
+     * Spectators (replay or live) get their own slots after the players'.
+     * All clients share the contact socket, so the select(2) limit only
+     * applies to the player slots, as before.
+     */
+    spectator_conn_start
+	= MIN(MIN((int)MAX_SELECT_FD - 5, MAX_CONN_BITS - MAX_SPECTATORS),
+	      options.playerLimit_orig);
+    max_connections = spectator_conn_start + MAX_SPECTATORS;
     if ((Conn = XCALLOC(connection_t, max_connections)) == NULL) {
 	error("Cannot allocate memory for connections");
 	return -1;
@@ -622,8 +629,16 @@ int Setup_connection(char *user, char *nick, char *dpy, int team,
 		     char *addr, char *host, unsigned version)
 {
     int i, free_conn_index = max_connections, my_port = 0;
+    int first = 0, last = spectator_conn_start;
+    bool spectator = (team == TEAM_SPECTATOR && !rplayback);
     sock_t sock;
     connection_t *connp;
+
+    /* Replay viewers and live spectators use the spectator slots. */
+    if (spectator || (rplayback && !playback)) {
+	first = spectator_conn_start;
+	last = max_connections;
+    }
 
     if (rrecord) {
 	*playback_ei++ = main_loops;
@@ -641,13 +656,7 @@ int Setup_connection(char *user, char *nick, char *dpy, int team,
 	*playback_ei++ = version;
     }
 
-    for (i = 0; i < max_connections; i++) {
-	if (playback) {
-	    if (i >= options.playerLimit_orig)
-		break;
-	}
-	else if (rplayback && i < options.playerLimit_orig)
-	    continue;
+    for (i = first; i < last; i++) {
 	connp = &Conn[i];
 	if (connp->state == CONN_FREE) {
 	    if (free_conn_index == max_connections)
@@ -749,7 +758,7 @@ int Setup_connection(char *user, char *nick, char *dpy, int team,
     connp->voice_len = 0;
     connp->voice_rate_sec = 0;
     connp->voice_rate_count = 0;
-    connp->rectype = rplayback ? 2-playback : 0;
+    connp->rectype = rplayback ? 2-playback : (spectator ? 2 : 0);
     Conn_set_state(connp, CONN_LISTENING, CONN_FREE);
     if (connp->w.buf == NULL
 	|| connp->r.buf == NULL
@@ -1100,7 +1109,9 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
     const char sender[] = "[*Server notice*]";
     const char *notice;
 
-    if (BIT(world->rules->mode, TEAM_PLAY)) {
+    if (connp->rectype == 2)
+	connp->team = TEAM_NOT_SET;
+    else if (BIT(world->rules->mode, TEAM_PLAY)) {
 	if (connp->team < 0 || connp->team >= MAX_TEAMS
 	    || (options.reserveRobotTeam
 		&& (connp->team == options.robotTeam)))
@@ -1193,7 +1204,7 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
 	NumPlayers++;
 	request_ID();
     } else {
-	pl->id = NUM_IDS + 1 + connp->ind - spectatorStart;
+	pl->id = NUM_IDS + 1 + connp->ind - spectator_conn_start;
 	Add_spectator(pl);
     }
 
@@ -1267,7 +1278,8 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
 	    continue;
 	}
 	pl_i = Player_by_index(i);
-	if (pl_i->rectype == 1 && pl->rectype == 2)
+	/* Spectators are only known to other spectators. */
+	if (pl->rectype == 2 && pl_i->rectype != 2)
 	    continue;
 	if (pl_i->conn != NULL) {
 	    Send_player(pl_i->conn, pl->id);
@@ -1290,7 +1302,8 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
 	    Set_message_f("%s (%s) has entered \"%s\", made by %s.",
 			  pl->name, pl->username, world->name, world->author);
 	Send_motd_as_messages(pl);
-    }
+    } else if (!rplayback && options.showSpectators)
+	Set_message_f("A spectator joined (%d watching).", NumSpectators);
 
     /*
      * With limited lives a newcomer waits for the next round.  While only
@@ -1384,9 +1397,13 @@ static int Handle_login(connection_t *connp, char *errmsg, size_t errsize)
 
     sound_player_init(pl);
 
-    sound_play_all(START_SOUND);
-
     num_logins++;
+
+    /* A spectator must not affect the game: no sound, no round reset. */
+    if (pl->rectype == 2)
+	return 0;
+
+    sound_play_all(START_SOUND);
 
     if (options.resetOnHuman > 0
 	&& ((NumPlayers - NumPseudoPlayers - NumRobots)
@@ -2887,7 +2904,12 @@ static int Receive_talk(connection_t *connp)
 	    return n;
 	}
 	connp->talk_sequence_num = seq;
-	if (*str == '/')
+	if (connp->rectype == 2 && !rplayback)
+	    /* Live spectators stay silent: talking would reveal them. */
+	    Set_player_message(Player_by_id(connp->id),
+			       "Spectators cannot talk or use commands. "
+			       "[*Server notice*]");
+	else if (*str == '/')
 	    Handle_player_command(Player_by_id(connp->id), str + 1);
 	else
 	    Handle_talk(connp, str);

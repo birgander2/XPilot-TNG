@@ -246,7 +246,9 @@ void Main_loop(void)
 
     Input();
 
-    if (NumPlayers > NumRobots + NumPseudoPlayers || options.RawMode) {
+    /* Live spectators keep the world running, e.g. to watch robots. */
+    if (NumPlayers > NumRobots + NumPseudoPlayers || options.RawMode
+	|| (NumSpectators > 0 && !rplayback)) {
 
 	if (NoPlayersEnteredYet) {
 	    if (NumPlayers > NumRobots + NumPseudoPlayers) {
@@ -540,16 +542,23 @@ void Server_info(char *str, size_t max_size)
 	     "WORLD...........: %s\n"
 	     "      AUTHOR....: %s\n"
 	     "      SIZE......: %dx%d pixels\n"
-	     "PLAYERS.........: %2d/%2d\n"
-	     "\n"
-	     "XPILOT NG SERVER, see\n"
-	     "http://xpilot.sourceforge.net/\n"
-	     "\n",
-	     VERSION,
+	     "PLAYERS.........: %2d/%2d\n",
+	     VERSION "tng",
 	     Describe_game_status(),
 	     FPS,
 	     world->name, world->author, world->width, world->height,
 	     num_humans, Num_bases());
+    if (options.showSpectators && !rplayback) {
+	size_t len = strlen(str);
+
+	snprintf(str + len, max_size - len,
+		 "SPECTATORS......: %2d\n", NumSpectators);
+    }
+    strlcat(str,
+	    "\n"
+	    "XPILOT NG SERVER, see\n"
+	    "http://xpilot.sourceforge.net/\n"
+	    "\n", max_size);
 
     assert(strlen(str) < max_size);
 

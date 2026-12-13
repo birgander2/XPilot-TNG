@@ -563,6 +563,13 @@ xp_option_t default_options[] = {
 	"Join the game immediately, no questions asked.\n"),
 
     XP_NOARG_OPTION(
+	"spectate",
+	&xpArgs.spectate,
+	XP_OPTFLAG_NEVER_SAVE,
+	"Watch the game as an invisible spectator instead of playing.\n"
+	"Needs an XPilot TNG server, version 5.1.2 or later.\n"),
+
+    XP_NOARG_OPTION(
 	"text",
 	&xpArgs.text,
 	XP_OPTFLAG_NEVER_SAVE,

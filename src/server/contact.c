@@ -547,7 +547,20 @@ static void Contact_packet(void)
 	Fix_nick_name(nick_name);
 	Fix_disp_name(disp_name);
 	Fix_host_name(host_name);
-	if (team < 0 || team >= MAX_TEAMS)
+	if (team == TEAM_SPECTATOR) {
+	    /* Live spectators: not while recording or replaying. */
+	    if (!options.allowSpectators || rrecord || rplayback)
+		status = E_NOT_OWNER;
+	    else if (NumSpectators >= MAX_SPECTATORS)
+		status = E_GAME_FULL;
+	    else
+		status = SUCCESS;
+	    if (status != SUCCESS) {
+		Sockbuf_clear(&ibuf);
+		Packet_printf(&ibuf, "%u%c%c", my_magic, reply_to, status);
+		break;
+	    }
+	} else if (team < 0 || team >= MAX_TEAMS)
 	    team = TEAM_NOT_SET;
 
 	status = Queue_player(user_name, nick_name,
@@ -890,15 +903,21 @@ void Queue_loop(void)
 			       options.baselessPausing
 			       ? 1e6 : Num_bases());
 
-	    /* is there a homebase available? */
-	    if (NumPlayers - NumPseudoPlayers + login_in_progress < lim
+	    /*
+	     * Spectators need no homebase.  Their connection slots are
+	     * separate, Setup_connection() reports when they are full.
+	     * Otherwise: is there a homebase available?
+	     */
+	    if (qp->team == TEAM_SPECTATOR
+		|| NumPlayers - NumPseudoPlayers + login_in_progress < lim
 		|| (!game_lock && ((Kick_robot_players(TEAM_NOT_SET)
 		    && NumPlayers - NumPseudoPlayers + login_in_progress < lim)
 		|| (Kick_paused_players(TEAM_NOT_SET) &&
 		    NumPlayers - NumPseudoPlayers + login_in_progress < lim)))) {
 
 		/* find a team for this fellow. */
-		if (BIT(world->rules->mode, TEAM_PLAY)) {
+		if (BIT(world->rules->mode, TEAM_PLAY)
+		    && qp->team != TEAM_SPECTATOR) {
 		    /* see if he has a reasonable suggestion. */
 		    if (qp->team >= 0 && qp->team < MAX_TEAMS) {
 			if (game_lock ||
@@ -1013,7 +1032,8 @@ static int Queue_player(char *user, char *nick, char *disp, int team,
     NumQueuedPlayers = num_queued;
     if (NumQueuedPlayers >= MaxQueuedPlayers)
 	return E_GAME_FULL;
-    if (game_lock && !rplayback && !options.baselessPausing)
+    if (game_lock && !rplayback && !options.baselessPausing
+	&& team != TEAM_SPECTATOR)
 	return E_GAME_LOCKED;
     if (Check_max_clients_per_IP(addr))
 	return E_GAME_LOCKED;

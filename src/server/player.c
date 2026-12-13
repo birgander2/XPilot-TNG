@@ -1583,8 +1583,14 @@ void Delete_player(player_t *pl)
 	}
     }
 
-    for (i = NumSpectators - 1; i >= 0; i--)
-	Send_leave(Player_by_index(i + spectatorStart)->conn, id);
+    for (i = NumSpectators - 1; i >= 0; i--) {
+	player_t *pl_i = Player_by_index(i + spectatorStart);
+
+	/* A spectator watching this player falls back to the default view. */
+	if (BIT(pl_i->lock.tagged, LOCK_PLAYER) && pl_i->lock.pl_id == id)
+	    CLR_BIT(pl_i->lock.tagged, LOCK_PLAYER|LOCK_VISIBLE);
+	Send_leave(pl_i->conn, id);
+    }
 
     GetIndArray[id] = NO_IND;
     release_ID(id);
@@ -1622,6 +1628,9 @@ void Delete_spectator(player_t *pl)
     Free_ship_shape(pl->ship);
     for (i = NumSpectators - 1; i >= 0; i--)
 	Send_leave(Player_by_index(i + spectatorStart)->conn, pl->id);
+
+    if (!rplayback && options.showSpectators)
+	Set_message_f("A spectator left (%d watching).", NumSpectators);
 }
 
 void Detach_ball(player_t *pl, ballobject_t *ball)

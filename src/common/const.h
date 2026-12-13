@@ -165,6 +165,11 @@ do { \
 #define MISSILE_LEN		15
 
 #define TEAM_NOT_SET		0xffff
+/*
+ * Sent as team when joining to watch a live game without playing.
+ * Servers that do not know it treat it as TEAM_NOT_SET.
+ */
+#define TEAM_SPECTATOR		(-1)
 
 /*
  * The minimum and maximum playing window sizes supported by the server.

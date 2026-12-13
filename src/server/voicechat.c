@@ -95,7 +95,7 @@ void Voice_forward(player_t *speaker, unsigned seq, int channel,
     double range;
     int i;
 
-    if (speaker == NULL || !options.voiceChat)
+    if (speaker == NULL || !options.voiceChat || speaker->rectype == 2)
 	return;
     if (channel == VOICE_CHANNEL_ALL && options.voiceTeamOnly)
 	return;

@@ -600,6 +600,11 @@ int Handle_keyboard(player_t *pl)
 
 	pressed = (BITV_ISSET(pl->last_keyv, key) != 0) ? true : false;
 	BITV_TOGGLE(pl->prev_keyv, key);
+
+	/* Spectators can only choose whom to watch. */
+	if (pl->rectype == 2
+	    && key != KEY_LOCK_NEXT && key != KEY_LOCK_PREV)
+	    continue;
 	/*
 	 * KEY_SHIELD would interfere with auto-idle-pause
 	 * due to client auto-shield hack.

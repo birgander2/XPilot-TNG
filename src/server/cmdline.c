@@ -4005,6 +4005,28 @@ static option_desc opts[] = {
 	OPT_ORIGIN_ANY | OPT_VISIBLE
     },
     {
+	"allowSpectators",
+	"allowSpectators",
+	"true",
+	&options.allowSpectators,
+	valBool,
+	tuner_dummy,
+	"Allow clients to watch the game as spectators without playing.\n"
+	"Spectators have no ship and do not appear in the player list.\n",
+	OPT_ORIGIN_ANY | OPT_VISIBLE
+    },
+    {
+	"showSpectators",
+	"showSpectators",
+	"false",
+	&options.showSpectators,
+	valBool,
+	tuner_dummy,
+	"Tell players when a spectator joins or leaves, and show the\n"
+	"number of spectators in the server info. Names are never shown.\n",
+	OPT_ORIGIN_ANY | OPT_VISIBLE
+    },
+    {
 	"voiceChat",
 	"voiceChat",
 	"true",

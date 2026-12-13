@@ -1,6 +1,10 @@
 # What's new
 
-## 5.1.1 
+## 5.1.2 ()
+- Server / Client: Spectator mode, watch games live
+
+
+## 5.1.1 (2026-12-12)
 
 - Mapeditor: Now reads block maps (converts them to polygon style)
 - Server: Robot team base switches randomly when server is idle (with robotTeam=-1)

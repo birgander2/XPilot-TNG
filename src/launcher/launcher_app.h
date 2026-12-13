@@ -97,7 +97,7 @@ private:
     void StartServerMode();
     void ApplyServerModeSettings(OptionsManager& opts) const;
     std::string ServerCommandLine() const;
-    void JoinServer(const std::string& host, int port);
+    void JoinServer(const std::string& host, int port, bool spectate = false);
     void PlaySelectedNetwork();
     bool NetworkTarget(std::string* host, int* port) const;
     std::string ClientCommandLine(const std::string& host, int port) const;

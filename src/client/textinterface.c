@@ -617,10 +617,16 @@ static bool Process_commands(sockbuf_t *ibuf,
 		break;
 
 	    case E_NOT_OWNER:
-		warn("Permission denied, not owner");
+		if (conpar->team == TEAM_SPECTATOR)
+		    warn("Sorry, this server does not allow spectators");
+		else
+		    warn("Permission denied, not owner");
 		break;
 	    case E_GAME_FULL:
-		warn("Sorry, game full");
+		if (conpar->team == TEAM_SPECTATOR)
+		    warn("Sorry, no free spectator slot");
+		else
+		    warn("Sorry, game full");
 		break;
 	    case E_TEAM_FULL:
 		warn("Sorry, team %d is full", conpar->team);

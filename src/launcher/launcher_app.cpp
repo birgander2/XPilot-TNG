@@ -352,10 +352,12 @@ void LauncherApp::StartServerMode() {
     GoTo(Screen::ServerRunning);
 }
 
-void LauncherApp::JoinServer(const std::string& host, int port) {
+void LauncherApp::JoinServer(const std::string& host, int port, bool spectate) {
     banner_.clear();
     if (!BinariesOk(false, true)) return;
-    if (!process_mgr_.StartClient(client_bin_path_, ClientArgs(port, host))) {
+    auto args = ClientArgs(port, host);
+    if (spectate) args.push_back("-spectate");
+    if (!process_mgr_.StartClient(client_bin_path_, args)) {
         banner_ = "The client could not be started (" + client_bin_path_ + ").";
         return;
     }
@@ -1376,6 +1378,19 @@ void LauncherApp::RenderSetup(bool server_mode) {
 // network browser
 // ============================================================================
 
+// Live spectators need an XPilot TNG server 5.1.2 or later: version "5.1.2tng"
+static bool SupportsSpectators(const std::string& version) {
+    const std::string tag = "tng";
+    if (version.size() <= tag.size() || version.compare(version.size() - tag.size(), tag.size(), tag) != 0)
+        return false;
+    int v[3] = {0, 0, 0};
+    if (std::sscanf(version.c_str(), "%d.%d.%d", &v[0], &v[1], &v[2]) < 2) return false;
+    const int need[3] = {5, 1, 2};
+    for (int i = 0; i < 3; ++i)
+        if (v[i] != need[i]) return v[i] > need[i];
+    return true;
+}
+
 // Meta server playlist "name=user@host{team},..." (human players only) -> "name, name, ..."
 static std::string PlayerNicks(const std::string& playlist) {
     std::string nicks;
@@ -1472,6 +1487,22 @@ void LauncherApp::RenderServerList(const char* id, ServerSearch& search, const b
             const std::string nicks = PlayerNicks(e.playlist);
             if (!nicks.empty()) ImGui::SetTooltip("Currently playing: %s", nicks.c_str());
             else if (!e.author.empty()) ImGui::SetTooltip("Map by %s", e.author.c_str());
+        }
+        if (ImGui::BeginPopupContextItem("row_menu")) {
+            sel_ip_ = addr;
+            sel_host_ = e.host.empty() ? addr : e.host;
+            sel_port_ = e.port;
+            custom_selected_ = false;
+            std::string host;
+            int port = 0;
+            const bool target = NetworkTarget(&host, &port);
+            if (ImGui::MenuItem("Join", nullptr, false, target && !launching_)) JoinServer(host, port);
+            const bool can_watch = SupportsSpectators(e.version);
+            if (ImGui::MenuItem("Spectate", nullptr, false, target && can_watch && !launching_))
+                JoinServer(host, port, true);
+            if (!can_watch && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("Needs an XPilot TNG server, version 5.1.2 or later");
+            ImGui::EndPopup();
         }
         ImGui::SameLine(0, 0);
         ImGui::TextUnformatted(e.host.c_str());

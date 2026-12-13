@@ -88,6 +88,7 @@ typedef struct {
     bool text;
     bool list_servers; /* list */
     bool auto_connect; /* join */
+    bool spectate; /* watch without playing */
     char shutdown_reason[MAX_CHARS]; /* shutdown reason */
 } xp_args_t;
 

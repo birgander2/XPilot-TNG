@@ -508,7 +508,7 @@ void Tank_handle_detach(player_t *pl)
 	}
     }
 
-    for (i = 0; i < NumSpectators - 1; i++) {
+    for (i = 0; i < NumSpectators; i++) {
 	player_t *pl_i = Player_by_index(i + spectatorStart);
 
 	Send_player(pl_i->conn, tank->id);

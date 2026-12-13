@@ -1167,6 +1167,13 @@ void Frame_update(void)
 		ind = GetInd(pl->lock.pl_id);
 	    else
 		ind = 0;
+	    if (ind < 0 || ind >= NumPlayers)
+		ind = 0;
+	    if (NumPlayers == 0) {
+		/* Nobody to watch: keep the connection alive. */
+		Send_end_of_frame(conn);
+		continue;
+	    }
 	}
 
 	pl2 = Player_by_index(ind);

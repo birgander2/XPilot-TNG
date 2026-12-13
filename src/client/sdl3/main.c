@@ -59,6 +59,8 @@ int main(int argc, char *argv[])
 
     memset(&xpArgs, 0, sizeof(xp_args_t));
     Parse_options(&argc, argv);
+    if (xpArgs.spectate)
+        connectParam.team = TEAM_SPECTATOR;
 
     Config_init();
     SDL3_Init_Colors();

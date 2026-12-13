@@ -723,6 +723,7 @@ void sched(void)
     struct timeval	tv, *tvp = &tv;
 
     if (NumPlayers > NumRobots + NumPseudoPlayers
+	|| NumSpectators > 0
 	|| login_in_progress != 0
 	|| NumQueuedPlayers > 0) {
 
