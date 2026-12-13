@@ -2835,7 +2835,7 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 	return;
     }
     d->search_valid = false;
-    if ((c->seen || (c->radar && dist < 900.0))
+    if (c->seen
 	&& (dist < 500.0 || Fb_line_free(ox, oy, c->x, c->y))) {
 	if (d->mode != FB_ENGAGE && d->mode != FB_RUN)
 	    FB_LOG("[fightbot] %s engages %s at %.0f px\n", pl->name, tgt->name, dist);
@@ -3148,7 +3148,7 @@ static bool Fb_fire(player_t *pl, fb_data_t *d, int level, bool may_drop_shield)
 	if (e == pl || !Fb_id_ok(e->id))
 	    continue;
 	c = &d->c[e->id];
-	if (!c->known || (!c->seen && !c->radar) || c->shield)
+	if (!c->known || !c->seen || c->shield)
 	    continue;
 	is_tgt = e->id == d->target_id;
 	/* at war only the war target, unless someone else is right on us */
