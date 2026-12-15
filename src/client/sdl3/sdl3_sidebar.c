@@ -1522,8 +1522,6 @@ void SDL3_Paint_score_overlay(float x, float y, float w, float max_h)
     Paint_score_table();
     score_collect = false;
 
-    /* dark slate blue panel */
-    static const SDL_FColor score_bg = { 0.09f, 0.12f, 0.20f, 1.0f };
     const float pad = (float)SCORE_BORDER;
     const float head_y = pad;
     const float rows_y = head_y + LINE_HEIGHT + SCORE_BORDER;
@@ -1531,7 +1529,7 @@ void SDL3_Paint_score_overlay(float x, float y, float w, float max_h)
     if (h > max_h) h = max_h;
     if (h < rows_y) return;
 
-    SDL3_Fill_Panel_Color(x, y, w, h, 6.0f, score_bg);
+    SDL3_Fill_Panel_Color(x, y, w, h, 6.0f, SDL3_SCORE_PANEL_BG);
 
     SDL_Rect clip = { (int)x, (int)y, (int)w, (int)h };
     SDL_SetRenderClipRect(tng_renderer, &clip);

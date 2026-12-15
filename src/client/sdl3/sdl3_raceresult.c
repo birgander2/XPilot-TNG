@@ -98,10 +98,11 @@ static void Rr_draw_top(const char *title, const race_result_line_t *l, int n,
 {
     char buf[64], date[16];
 
-    SDL3_Draw_Text(title, x, y, XP_COLOR_GOLD);
+    SDL3_Draw_Text_Shadow(title, x, y, XP_COLOR_WHITE);
+    SDL3_Panel_Separator(x, x + w, y + 12.0f, XP_COLOR_WHITE);
     y += RR_ROW_H;
     if (n == 0) {
-        SDL3_Draw_Text("no times yet", x, y, XP_COLOR_GRAY);
+        SDL3_Draw_Text_Shadow("no times yet", x, y, XP_COLOR_GRAY);
         return;
     }
     for (int i = 0; i < n; i++, y += RR_ROW_H) {
@@ -110,16 +111,16 @@ static void Rr_draw_top(const char *title, const race_result_line_t *l, int n,
         int color = (l[i].flags & HIGHSCORE_F_YOU) ? XP_COLOR_YELLOW : XP_COLOR_WHITE;
 
         if (l[i].flags & HIGHSCORE_F_NEW)
-            color = XP_COLOR_GREEN;
+            SDL3_Panel_Highlight(x - 4.0f, y - 2.0f, w + 8.0f, (float)RR_ROW_H);
         snprintf(buf, sizeof(buf), "%2d.%s", l[i].rank,
                  (l[i].flags & HIGHSCORE_F_NEW) ? "*" : " ");
-        SDL3_Draw_Text(buf, x, y, color);
-        SDL3_Draw_Text_Len(l[i].name, (int)strnlen(l[i].name, 14), x + 34.0f, y, color);
+        SDL3_Draw_Text_Shadow(buf, x, y, color);
+        SDL3_Draw_Text_Len_Shadow(l[i].name, (int)strnlen(l[i].name, 14), x + 34.0f, y, color);
         Rr_format(l[i].time_ms, buf, sizeof(buf));
-        SDL3_Draw_Text(buf, x + w - 74.0f - SDL3_Text_Width(buf), y, color);
+        SDL3_Draw_Text_Shadow(buf, x + w - 74.0f - SDL3_Text_Width(buf), y, color);
         if (tm != NULL && snprintf(date, sizeof(date), "%02d.%02d.%02d", tm->tm_mday,
                                     tm->tm_mon + 1, tm->tm_year % 100) > 0)
-            SDL3_Draw_Text(date, x + w - SDL3_Text_Width(date), y, XP_COLOR_GRAY);
+            SDL3_Draw_Text_Shadow(date, x + w - SDL3_Text_Width(date), y, XP_COLOR_GRAY);
     }
 }
 
@@ -146,12 +147,12 @@ void SDL3_RaceResult_Render(void)
 
     Rr_layout(&x, &y, &w, &h);
     SDL_SetRenderClipRect(tng_renderer, NULL);
-    SDL3_Fill_Rect(x - 2.0f, y - 2.0f, w + 4.0f, h + 4.0f, borderColor);
-    SDL3_Fill_Rect(x, y, w, h, windowColor);
+    SDL3_Fill_Panel_Color(x, y, w, h, 8.0f, SDL3_SCORE_PANEL_BG);
 
     snprintf(buf, sizeof(buf), "Race finished: %.60s, %d lap%s", r->map, r->laps,
              r->laps == 1 ? "" : "s");
-    SDL3_Draw_Text(buf, x + RR_PAD, y + 12.0f, XP_COLOR_WHITE);
+    SDL3_Draw_Text_Shadow(buf, x + RR_PAD, y + 12.0f, XP_COLOR_WHITE);
+    SDL3_Panel_Separator(x + RR_PAD, x + w - RR_PAD, y + 27.0f, XP_COLOR_WHITE);
     cy = y + RR_TITLE_H;
 
     /* your result */
@@ -174,14 +175,15 @@ void SDL3_RaceResult_Render(void)
             snprintf(buf, sizeof(buf), "You did not finish (lap %d)   best lap %s",
                      me->lap, t2);
         }
-        SDL3_Draw_Text(buf, x + RR_PAD, cy, XP_COLOR_YELLOW);
+        SDL3_Draw_Text_Shadow(buf, x + RR_PAD, cy, XP_COLOR_YELLOW);
         cy += 2 * RR_ROW_H;
     }
 
     /* standings of this race */
-    SDL3_Draw_Text("Pos  Name", x + RR_PAD, cy, XP_COLOR_GOLD);
-    SDL3_Draw_Text("Race", x + w - RR_PAD - 230.0f, cy, XP_COLOR_GOLD);
-    SDL3_Draw_Text("Best lap", x + w - RR_PAD - 130.0f, cy, XP_COLOR_GOLD);
+    SDL3_Draw_Text_Shadow("Pos  Name", x + RR_PAD, cy, XP_COLOR_WHITE);
+    SDL3_Draw_Text_Shadow("Race", x + w - RR_PAD - 230.0f, cy, XP_COLOR_WHITE);
+    SDL3_Draw_Text_Shadow("Best lap", x + w - RR_PAD - 130.0f, cy, XP_COLOR_WHITE);
+    SDL3_Panel_Separator(x + RR_PAD, x + w - RR_PAD, cy + 12.0f, XP_COLOR_WHITE);
     cy += RR_ROW_H;
     for (int i = 0; i < Rr_shown(); i++, cy += RR_ROW_H) {
         const race_result_line_t *l = &r->stand[i];
@@ -192,17 +194,17 @@ void SDL3_RaceResult_Render(void)
             snprintf(buf, sizeof(buf), "%2d.", l->rank);
         else
             snprintf(buf, sizeof(buf), "  -");
-        SDL3_Draw_Text(buf, x + RR_PAD, cy, color);
+        SDL3_Draw_Text_Shadow(buf, x + RR_PAD, cy, color);
         snprintf(buf, sizeof(buf), "%.24s%s", l->name,
                  (l->flags & HIGHSCORE_F_ROBOT) ? " (bot)" : "");
-        SDL3_Draw_Text(buf, x + RR_PAD + 40.0f, cy, color);
+        SDL3_Draw_Text_Shadow(buf, x + RR_PAD + 40.0f, cy, color);
         if (l->flags & HIGHSCORE_F_FINISHED)
             Rr_format(l->time_ms, t1, sizeof(t1));
         else
             snprintf(t1, sizeof(t1), "lap %d", l->lap);
-        SDL3_Draw_Text(t1, x + w - RR_PAD - 230.0f, cy, color);
+        SDL3_Draw_Text_Shadow(t1, x + w - RR_PAD - 230.0f, cy, color);
         Rr_format(l->other, t2, sizeof(t2));
-        SDL3_Draw_Text(t2, x + w - RR_PAD - 130.0f, cy, color);
+        SDL3_Draw_Text_Shadow(t2, x + w - RR_PAD - 130.0f, cy, color);
     }
     cy += RR_ROW_H;
 
@@ -211,6 +213,6 @@ void SDL3_RaceResult_Render(void)
     Rr_draw_top("Top 10 races", r->total, r->ntotal, x + RR_PAD, cy, col);
     Rr_draw_top("Top 10 laps", r->lap, r->nlap, x + 2 * RR_PAD + col, cy, col);
 
-    SDL3_Draw_Text("* new record   Esc, Enter or a click closes", x + RR_PAD,
-                   y + h - RR_FOOTER_H + 6.0f, XP_COLOR_GREEN);
+    SDL3_Draw_Text_Shadow("* new record   Esc, Enter or a click closes", x + RR_PAD,
+                   y + h - RR_FOOTER_H + 6.0f, XP_COLOR_GRAY);
 }

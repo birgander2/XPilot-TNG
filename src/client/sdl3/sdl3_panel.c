@@ -68,6 +68,40 @@ void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, flo
     SDL3_Fill_Panel_Color(x, y, w, h, radius, (SDL_FColor){ 0.0f, 0.0f, 0.0f, bg_alpha });
 }
 
+/* Background of the scoreboard and the result popups: dark slate blue. */
+const SDL_FColor SDL3_SCORE_PANEL_BG = { 0.09f, 0.12f, 0.20f, 1.0f };
+
+/* Scoreboard style text: one pixel black shadow below right. */
+void SDL3_Draw_Text_Shadow(const char *str, float x, float y, int color_idx)
+{
+    SDL3_Draw_Text(str, x + 1.0f, y + 1.0f, BLACK);
+    SDL3_Draw_Text(str, x, y, color_idx);
+}
+
+void SDL3_Draw_Text_Len_Shadow(const char *str, int len, float x, float y, int color_idx)
+{
+    SDL3_Draw_Text_Len(str, len, x + 1.0f, y + 1.0f, BLACK);
+    SDL3_Draw_Text_Len(str, len, x, y, color_idx);
+}
+
+/* Scoreboard style separator below a heading, in color_idx at 35%. */
+void SDL3_Panel_Separator(float x1, float x2, float y, int color_idx)
+{
+    SDL_FColor c = SDL3_Get_FColor(color_idx);
+
+    SDL_SetRenderDrawColorFloat(tng_renderer, c.r, c.g, c.b, 0.35f);
+    SDL_RenderLine(tng_renderer, x1, y, x2, y);
+}
+
+/* Highlight bar behind a fresh record row. */
+void SDL3_Panel_Highlight(float x, float y, float w, float h)
+{
+    SDL_FRect r = { x, y, w, h };
+
+    SDL_SetRenderDrawColorFloat(tng_renderer, 0.3f, 0.85f, 0.35f, 0.28f);
+    SDL_RenderFillRect(tng_renderer, &r);
+}
+
 /* Translucent panel: the common overlay look. */
 void SDL3_Fill_Panel(float x, float y, float w, float h, float radius)
 {
