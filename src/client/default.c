@@ -1420,6 +1420,15 @@ xp_option_t default_options[] = {
 	NULL,
 	XP_OPTFLAG_CONFIG_DEFAULT,
 	"Show the sidebar containing the radar and scoreboard.\n"),
+
+    XP_BOOL_OPTION(
+	"classicLayout",
+	false,
+	&classic_layout,
+	NULL,
+	XP_OPTFLAG_CONFIG_DEFAULT,
+	"Use the classic window layout with the radar and scoreboard\n"
+	"in a sidebar on the left. Takes effect after a restart.\n"),
 };
 
 void Store_default_options(void)

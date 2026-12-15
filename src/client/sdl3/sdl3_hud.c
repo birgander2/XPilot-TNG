@@ -662,7 +662,9 @@ void Paint_messages(void)
             continue;
 
         if (i < maxMessages) {
-            x = PLAYFIELD_X + BORDER;
+            /* modern layout: talk messages start right of the radar */
+            x = tng_classic_layout ? PLAYFIELD_X + BORDER
+                                   : (int)SDL3_Modern_Messages_X();
             y = top_y;
             top_y += SPACING;
         } else {

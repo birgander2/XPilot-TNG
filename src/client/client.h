@@ -507,6 +507,7 @@ extern client_data_t	clData;
 extern bool		newbie;
 extern bool		fullScreen;
 extern bool		show_sidebar;
+extern bool		classic_layout;
 extern int		playfield_x;
 extern char		*geometry;
 extern xp_args_t	xpArgs;

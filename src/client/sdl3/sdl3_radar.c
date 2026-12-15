@@ -12,6 +12,7 @@ int targetRadarColor = 4;
 static SDL_Texture *static_radar_texture = NULL;
 static SDL_Texture *frame_radar_texture = NULL;
 static bool radar_needs_redraw = true;
+static bool radar_translucent = false;   /* empty radar space see-through */
 
 void Radar_show_target(int x, int y)
 {
@@ -233,7 +234,7 @@ static void Render_static_radar_world(void)
 
     SDL_SetRenderTarget(tng_renderer, static_radar_texture);
     SDL_SetRenderClipRect(tng_renderer, NULL);
-    SDL_SetRenderDrawColor(tng_renderer, 0, 0, 0, 255);
+    SDL_SetRenderDrawColor(tng_renderer, 0, 0, 0, radar_translucent ? 0 : 255);
     SDL_RenderClear(tng_renderer);
 
     if (oldServer) {
@@ -247,6 +248,16 @@ static void Render_static_radar_world(void)
 
 void Paint_radar(void)
 {
+    Paint_radar_at(0.0f, 0.0f, false);
+}
+
+/*
+ * Draw the radar with its top left corner at (ox, oy).  Translucent: the
+ * map's empty space stays see-through so the radar can float over the
+ * playfield (modern layout); the caller paints a backdrop first.
+ */
+void Paint_radar_at(float ox, float oy, bool translucent)
+{
     if (!Setup || Setup->width <= 0 || Setup->height <= 0 || !tng_renderer)
         return;
 
@@ -255,6 +266,10 @@ void Paint_radar(void)
         rh = RADAR_HEIGHT;
 
     /* 1. Ensure static world texture is up to date */
+    if (translucent != radar_translucent) {
+        radar_translucent = translucent;
+        radar_needs_redraw = true;
+    }
     if (!static_radar_texture || radar_needs_redraw) {
         Render_static_radar_world();
     }
@@ -270,7 +285,7 @@ void Paint_radar(void)
 
     SDL_SetRenderTarget(tng_renderer, frame_radar_texture);
     SDL_SetRenderClipRect(tng_renderer, NULL);
-    SDL_SetRenderDrawColor(tng_renderer, 0, 0, 0, 255);
+    SDL_SetRenderDrawColor(tng_renderer, 0, 0, 0, radar_translucent ? 0 : 255);
     SDL_RenderClear(tng_renderer);
 
     if (static_radar_texture) {
@@ -362,7 +377,7 @@ void Paint_radar(void)
 
     /* 6. Render to Window (Sliding or Static) */
     SDL_SetRenderTarget(tng_renderer, NULL);
-    SDL_Rect radar_rect = { 0, 0, 256, rh };
+    SDL_Rect radar_rect = { (int)ox, (int)oy, 256, rh };
     SDL_SetRenderClipRect(tng_renderer, &radar_rect);
 
     if (instruments.slidingRadar && BIT(Setup->mode, WRAP_PLAY)) {
@@ -380,31 +395,32 @@ void Paint_radar(void)
         int w2 = 256 - w1;
 
         SDL_FRect sr1 = { 0.0f, (float)h2, (float)w1, (float)h1 };
-        SDL_FRect dr1 = { (float)w2, 0.0f, (float)w1, (float)h1 };
+        SDL_FRect dr1 = { ox + (float)w2, oy, (float)w1, (float)h1 };
         SDL_RenderTexture(tng_renderer, frame_radar_texture, &sr1, &dr1);
 
         if (w2 > 0) {
             SDL_FRect sr2 = { (float)w1, (float)h2, (float)w2, (float)h1 };
-            SDL_FRect dr2 = { 0.0f, 0.0f, (float)w2, (float)h1 };
+            SDL_FRect dr2 = { ox, oy, (float)w2, (float)h1 };
             SDL_RenderTexture(tng_renderer, frame_radar_texture, &sr2, &dr2);
         }
         if (h2 > 0) {
             SDL_FRect sr3 = { 0.0f, 0.0f, (float)w1, (float)h2 };
-            SDL_FRect dr3 = { (float)w2, (float)h1, (float)w1, (float)h2 };
+            SDL_FRect dr3 = { ox + (float)w2, oy + (float)h1, (float)w1, (float)h2 };
             SDL_RenderTexture(tng_renderer, frame_radar_texture, &sr3, &dr3);
         }
         if (w2 > 0 && h2 > 0) {
             SDL_FRect sr4 = { (float)w1, 0.0f, (float)w2, (float)h2 };
-            SDL_FRect dr4 = { 0.0f, (float)h1, (float)w2, (float)h2 };
+            SDL_FRect dr4 = { ox, oy + (float)h1, (float)w2, (float)h2 };
             SDL_RenderTexture(tng_renderer, frame_radar_texture, &sr4, &dr4);
         }
     } else {
         SDL_FRect sr = { 0.0f, 0.0f, 256.0f, (float)rh };
-        SDL_FRect dr = { 0.0f, 0.0f, 256.0f, (float)rh };
+        SDL_FRect dr = { ox, oy, 256.0f, (float)rh };
         SDL_RenderTexture(tng_renderer, frame_radar_texture, &sr, &dr);
     }
 
-    SDL3_Draw_Rect(0.0f, 0.0f, 256.0f, (float)rh, borderColor);
+    if (!translucent)
+        SDL3_Draw_Rect(ox, oy, 256.0f, (float)rh, borderColor);
 }
 
 static xp_option_t radar_opts[] = {

@@ -12,6 +12,8 @@ SDL_Renderer *tng_renderer = NULL;
 unsigned      top_width = DEF_TOP_WIDTH;
 unsigned      top_height = DEF_TOP_HEIGHT;
 bool          show_sidebar = true;
+bool          classic_layout = false;
+bool          tng_classic_layout = false;
 int           playfield_x = PLAYFIELD_BASE_X;
 bool          tng_running = true;
 
@@ -22,7 +24,8 @@ int SDL3_Init_Window(int w, int h)
         return -1;
     }
 
-    playfield_x = show_sidebar ? PLAYFIELD_BASE_X : 0;
+    tng_classic_layout = classic_layout;
+    playfield_x = SDL3_Playfield_X();
     if (w >= playfield_x + 200) top_width = w;
     if (h >= 400) top_height = h;
     draw_width = top_width - playfield_x;
@@ -184,11 +187,13 @@ void Paint_frame(void)
         }
     }
 
-    /* 8. Render Left Sidebar (256x256 Radar, Buttons, Scoreboard or Config) */
-    if (show_sidebar) {
-        SDL_SetRenderClipRect(tng_renderer, NULL);
+    /* 8. Classic: left sidebar (radar, buttons, scoreboard or config).
+     *    Modern: floating radar, scoreboard and icon bar. */
+    SDL_SetRenderClipRect(tng_renderer, NULL);
+    if (!tng_classic_layout)
+        SDL3_Render_Modern_Layout();
+    else if (show_sidebar)
         SDL3_Render_Sidebar();
-    }
 
     /* 8b. Net display (lag, kB/s, fps, loss) bottom right */
     SDL_SetRenderClipRect(tng_renderer, NULL);

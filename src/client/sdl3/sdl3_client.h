@@ -59,7 +59,14 @@ extern SDL_Renderer *tng_renderer;
 extern unsigned      top_width, top_height;
 extern unsigned      draw_width, draw_height;
 extern bool          show_sidebar;
+extern bool          tng_classic_layout;   /* classicLayout, latched at startup */
 extern int           playfield_x;
+
+/* Left edge of the playfield: only the classic layout reserves a sidebar */
+static inline int SDL3_Playfield_X(void)
+{
+    return (tng_classic_layout && show_sidebar) ? PLAYFIELD_BASE_X : 0;
+}
 extern Connect_param_t connectParam;
 extern xp_args_t     xpArgs;
 extern bool          tng_running;
@@ -237,6 +244,15 @@ bool SDL3_UI_Handle_Mouse_Up(int x, int y, int button);
 bool SDL3_UI_Handle_Mouse_Motion(int x, int y);
 bool SDL3_UI_Handle_Mouse_Wheel(int x, int y, float wheel_y);
 void Paint_clock(bool redraw);
+void Paint_radar_at(float ox, float oy, bool translucent);
+void SDL3_Paint_score_overlay(float x, float y, float w, float max_h);
+
+/* Modern layout: floating radar, scoreboard and icon bar */
+void SDL3_Render_Modern_Layout(void);
+float SDL3_Modern_Messages_X(void);
+bool SDL3_Modern_Handle_Mouse_Down(int x, int y);
+bool SDL3_Modern_Handle_Mouse_Up(int x, int y);
+void SDL3_Modern_Handle_Mouse_Motion(int x, int y);
 
 /* Overlay panels and the net display */
 void SDL3_Fill_Panel(float x, float y, float w, float h, float radius);

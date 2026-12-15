@@ -1299,16 +1299,36 @@ static void Paint_score_background(void)
     }
 }
 
+/*
+ * Modern layout: Paint_score_table() runs in "collect" mode, the rows are
+ * buffered and painted afterwards in a panel just tall enough for them.
+ */
+#define MAX_SCORE_ROWS 64
+typedef struct {
+    char label[MSG_LEN];
+    int  color;
+    bool shadow;
+    bool underline;
+} score_row_t;
+
+static bool        score_collect = false;
+static char        score_heading[MSG_LEN];
+static score_row_t score_rows[MAX_SCORE_ROWS];
+static bool        score_row_used[MAX_SCORE_ROWS];
+static int         score_num_rows = 0;     /* highest entry number + 1 */
+
 void Paint_score_start(void)
 {
     if (!tng_renderer) return;
 
-    /* Scissor clip to scoreboard area below buttons */
-    SDL_Rect score_rect = { 0, SCORE_Y_OFFSET, SIDEBAR_WIDTH, (int)(top_height - SCORE_Y_OFFSET) };
-    SDL_SetRenderClipRect(tng_renderer, &score_rect);
+    if (!score_collect) {
+        /* Scissor clip to scoreboard area below buttons */
+        SDL_Rect score_rect = { 0, SCORE_Y_OFFSET, SIDEBAR_WIDTH, (int)(top_height - SCORE_Y_OFFSET) };
+        SDL_SetRenderClipRect(tng_renderer, &score_rect);
 
-    /* Draw background textures (clouds.ppm & logo.ppm) */
-    Paint_score_background();
+        /* Draw background textures (clouds.ppm & logo.ppm) */
+        Paint_score_background();
+    }
 
     /* Draw Scoreboard Column Header (authentic NG format) */
     char headingStr[MSG_LEN];
@@ -1327,6 +1347,13 @@ void Paint_score_start(void)
         strlcat(headingStr, " NAME", sizeof(headingStr));
     }
 
+    if (score_collect) {
+        strlcpy(score_heading, headingStr, sizeof(score_heading));
+        memset(score_row_used, 0, sizeof(score_row_used));
+        score_num_rows = 0;
+        return;
+    }
+
     float hy = (float)(SCORE_Y_OFFSET + SCORE_BORDER);
     Shadow_Draw_Text(headingStr, (float)SCORE_BORDER, hy, scoreColor);
 
@@ -1342,7 +1369,9 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
     if (!other || !tng_renderer) return;
 
     float ey = (float)(SCORE_Y_OFFSET + 2 * SCORE_BORDER + LINE_HEIGHT + entry_num * LINE_HEIGHT);
-    if (ey > (float)(top_height - 12)) return;
+    if (score_collect) {
+        if (entry_num < 0 || entry_num >= MAX_SCORE_ROWS) return;
+    } else if (ey > (float)(top_height - 12)) return;
 
     char raceStr[16] = "";
     char teamStr[4] = "  ";
@@ -1395,12 +1424,13 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
     }
 
     int color;
+    bool shadow = true;
     if (!is_team && strchr("DPW", other->mychar)) {
         if (self && other->id == self->id)
             color = scoreInactiveSelfColor;
         else
             color = scoreInactiveColor;
-        SDL3_Draw_Text(label, (float)SCORE_BORDER, ey, color);
+        shadow = false;
     } else {
         if (!is_team) {
             if (self && other->id == self->id)
@@ -1416,8 +1446,25 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
                     color = scoreEnemyTeamColor;
             }
         }
-        Shadow_Draw_Text(label, (float)SCORE_BORDER, ey, color);
     }
+
+    if (score_collect) {
+        score_row_t *row = &score_rows[entry_num];
+
+        strlcpy(row->label, label, sizeof(row->label));
+        row->color = color;
+        row->shadow = shadow;
+        row->underline = is_team;
+        score_row_used[entry_num] = true;
+        if (entry_num + 1 > score_num_rows)
+            score_num_rows = entry_num + 1;
+        return;
+    }
+
+    if (shadow)
+        Shadow_Draw_Text(label, (float)SCORE_BORDER, ey, color);
+    else
+        SDL3_Draw_Text(label, (float)SCORE_BORDER, ey, color);
 
     /* Underline the teams */
     if (is_team) {
@@ -1425,6 +1472,54 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
         SDL3_Draw_Line((float)SCORE_BORDER, ey + 11.0f,
                        (float)(SIDEBAR_WIDTH - SCORE_BORDER), ey + 11.0f, ucol);
     }
+}
+
+/*
+ * Modern layout: the scoreboard as a floating panel at (x, y), as tall as
+ * its rows need (at most max_h).
+ */
+void SDL3_Paint_score_overlay(float x, float y, float w, float max_h)
+{
+    if (!tng_renderer || !Setup) return;
+
+    score_collect = true;
+    scoresChanged = true;
+    players_exposed = true;
+    Paint_score_table();
+    score_collect = false;
+
+    const float pad = (float)SCORE_BORDER;
+    const float rows_y = pad + LINE_HEIGHT + SCORE_BORDER;
+    float h = rows_y + (float)score_num_rows * LINE_HEIGHT + pad;
+    if (h > max_h) h = max_h;
+    if (h < rows_y) return;
+
+    SDL3_Fill_Panel(x, y, w, h, 6.0f);
+
+    SDL_Rect clip = { (int)x, (int)y, (int)w, (int)h };
+    SDL_SetRenderClipRect(tng_renderer, &clip);
+
+    Shadow_Draw_Text(score_heading, x + pad, y + pad, scoreColor);
+    SDL_FColor sep = SDL3_Get_FColor(scoreColor);
+    SDL_SetRenderDrawColorFloat(tng_renderer, sep.r, sep.g, sep.b, 0.35f);
+    SDL_RenderLine(tng_renderer, x + pad, y + pad + 12.0f, x + w - pad, y + pad + 12.0f);
+
+    for (int i = 0; i < score_num_rows; i++) {
+        if (!score_row_used[i]) continue;
+        const score_row_t *row = &score_rows[i];
+        float ey = y + rows_y + (float)i * LINE_HEIGHT;
+
+        if (row->shadow)
+            Shadow_Draw_Text(row->label, x + pad, ey, row->color);
+        else
+            SDL3_Draw_Text(row->label, x + pad, ey, row->color);
+        if (row->underline) {
+            SDL_FColor uc = SDL3_Get_FColor(row->color);
+            SDL_SetRenderDrawColorFloat(tng_renderer, uc.r, uc.g, uc.b, 0.6f);
+            SDL_RenderLine(tng_renderer, x + pad, ey + 11.0f, x + w - pad, ey + 11.0f);
+        }
+    }
+    SDL_SetRenderClipRect(tng_renderer, NULL);
 }
 
 void SDL3_Render_Sidebar(void)
@@ -1620,6 +1715,9 @@ bool SDL3_UI_Handle_Mouse_Down(int x, int y, int button)
     if (button != SDL_BUTTON_LEFT)
         return false;
 
+    if (!tng_classic_layout && SDL3_Modern_Handle_Mouse_Down(x, y))
+        return true;
+
     /* 1. If MENU pulldown is open, check if clicked inside pulldown */
     if (menu_open) {
         float px = 170.0f;
@@ -1695,7 +1793,7 @@ bool SDL3_UI_Handle_Mouse_Down(int x, int y, int button)
     }
 
     /* 4. Check Sidebar (x < SIDEBAR_WIDTH) */
-    if (show_sidebar && x < SIDEBAR_WIDTH) {
+    if (tng_classic_layout && show_sidebar && x < SIDEBAR_WIDTH) {
         /* Top 3 buttons: QUIT, ABOUT, MENU */
         if (y >= BTN_ROW_Y && y < BTN_ROW_Y + BTN_ROW_H) {
             if (x < 84) {
@@ -1769,6 +1867,9 @@ bool SDL3_UI_Handle_Mouse_Down(int x, int y, int button)
 bool SDL3_UI_Handle_Mouse_Motion(int x, int y)
 {
     bool handled = false;
+
+    if (!tng_classic_layout)
+        SDL3_Modern_Handle_Mouse_Motion(x, y);
 
     /* 1. MENU pulldown hover */
     if (menu_open) {
@@ -1851,6 +1952,9 @@ bool SDL3_UI_Handle_Mouse_Up(int x, int y, int button)
 {
     if (button != SDL_BUTTON_LEFT)
         return false;
+
+    if (!tng_classic_layout && SDL3_Modern_Handle_Mouse_Up(x, y))
+        return true;
 
     bool handled = false;
 
@@ -2006,7 +2110,7 @@ bool SDL3_UI_Handle_Mouse_Wheel(int x, int y, float wheel_y)
             return true;
         }
     }
-    if (show_sidebar && config_mapped && x < SIDEBAR_WIDTH && y >= SCORE_Y_OFFSET && config_max_pages > 1) {
+    if (tng_classic_layout && show_sidebar && config_mapped && x < SIDEBAR_WIDTH && y >= SCORE_Y_OFFSET && config_max_pages > 1) {
         if (wheel_y < 0) {
             config_page = (config_page + 1) % config_max_pages;
         } else if (wheel_y > 0) {

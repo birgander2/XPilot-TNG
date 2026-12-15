@@ -102,7 +102,7 @@ void Toggle_fullscreen(void)
 void Toggle_radar_and_scorelist(void)
 {
     show_sidebar = !show_sidebar;
-    playfield_x = show_sidebar ? PLAYFIELD_BASE_X : 0;
+    playfield_x = SDL3_Playfield_X();
     draw_width = top_width - playfield_x;
     Check_view_dimensions();
     Config_resize();
