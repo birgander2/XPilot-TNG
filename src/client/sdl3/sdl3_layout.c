@@ -163,7 +163,7 @@ void SDL3_Render_Modern_Layout(void)
         float rh = Radar_panel_h();
         float sy = ry + rh + LAYOUT_GAP;
 
-        SDL3_Fill_Panel(LAYOUT_MARGIN, ry, COLUMN_W, rh, PANEL_RADIUS);
+        SDL3_Fill_Panel_Alpha(LAYOUT_MARGIN, ry, COLUMN_W, rh, PANEL_RADIUS, 1.0f);
         Paint_radar_at(LAYOUT_MARGIN + RADAR_INSET, ry + RADAR_INSET, true);
         SDL_SetRenderClipRect(tng_renderer, NULL);
 

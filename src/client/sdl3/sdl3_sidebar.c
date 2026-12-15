@@ -1494,7 +1494,7 @@ void SDL3_Paint_score_overlay(float x, float y, float w, float max_h)
     if (h > max_h) h = max_h;
     if (h < rows_y) return;
 
-    SDL3_Fill_Panel(x, y, w, h, 6.0f);
+    SDL3_Fill_Panel_Alpha(x, y, w, h, 6.0f, 1.0f);
 
     SDL_Rect clip = { (int)x, (int)y, (int)w, (int)h };
     SDL_SetRenderClipRect(tng_renderer, &clip);

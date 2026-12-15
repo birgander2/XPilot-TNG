@@ -256,6 +256,7 @@ void SDL3_Modern_Handle_Mouse_Motion(int x, int y);
 
 /* Overlay panels and the net display */
 void SDL3_Fill_Panel(float x, float y, float w, float h, float radius);
+void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, float bg_alpha);
 void SDL3_Fill_Dot(float cx, float cy, float r, SDL_FColor col);
 void SDL3_Paint_net_display(void);
 const char *Xp_keysym_to_string(xp_keysym_t ks);

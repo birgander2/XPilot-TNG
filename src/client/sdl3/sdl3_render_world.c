@@ -432,8 +432,20 @@ static void Gui_paint_rectangle(int x, int y, int xi, int yi, int color)
 
 void Gui_paint_visible_border(int x, int y, int xi, int yi)
 {
-    if (visibilityBorderColor)
+    if (!visibilityBorderColor)
+        return;
+    if (tng_classic_layout) {
         Gui_paint_rectangle(x, y, xi, yi, visibilityBorderColor);
+        return;
+    }
+
+    /* modern layout: the view border at 30% opacity */
+    SDL_FColor c = SDL3_Get_FColor(visibilityBorderColor);
+    SDL_FRect r = { Screen_X(x), Screen_Y(yi),
+                    Screen_X(xi) - Screen_X(x), Screen_Y(y) - Screen_Y(yi) };
+
+    SDL_SetRenderDrawColorFloat(tng_renderer, c.r, c.g, c.b, 0.3f);
+    SDL_RenderRect(tng_renderer, &r);
 }
 
 void Gui_paint_hudradar_limit(int x, int y, int xi, int yi)

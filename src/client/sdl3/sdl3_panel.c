@@ -8,7 +8,7 @@
 #define CORNER_SEGS 6
 #define MAX_PTS     (4 * (CORNER_SEGS + 1))
 
-static const SDL_FColor panel_bg     = { 0.0f, 0.0f, 0.0f, 0.55f };
+#define PANEL_BG_ALPHA 0.55f
 static const SDL_FColor panel_border = { 1.0f, 1.0f, 1.0f, 0.12f };
 
 /* Outline of a rounded rectangle, clockwise, MAX_PTS points. */
@@ -49,17 +49,24 @@ static void Fill_fan(const SDL_FPoint *pts, int n, float cx, float cy, SDL_FColo
     SDL_RenderGeometry(tng_renderer, NULL, v, n + 1, idx, ni);
 }
 
-/* Translucent rounded panel with a faint border: the common overlay look. */
-void SDL3_Fill_Panel(float x, float y, float w, float h, float radius)
+/* Rounded black panel with a faint border, bg_alpha 1.0 is opaque. */
+void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, float bg_alpha)
 {
     SDL_FPoint pts[MAX_PTS + 1];
     int n = Rounded_rect_points(pts, x, y, w, h, radius);
+    const SDL_FColor bg = { 0.0f, 0.0f, 0.0f, bg_alpha };
 
-    Fill_fan(pts, n, x + w / 2, y + h / 2, panel_bg);
+    Fill_fan(pts, n, x + w / 2, y + h / 2, bg);
     pts[n] = pts[0];
     SDL_SetRenderDrawColorFloat(tng_renderer, panel_border.r, panel_border.g,
                                 panel_border.b, panel_border.a);
     SDL_RenderLines(tng_renderer, pts, n + 1);
+}
+
+/* Translucent panel: the common overlay look. */
+void SDL3_Fill_Panel(float x, float y, float w, float h, float radius)
+{
+    SDL3_Fill_Panel_Alpha(x, y, w, h, radius, PANEL_BG_ALPHA);
 }
 
 void SDL3_Fill_Dot(float cx, float cy, float r, SDL_FColor col)
