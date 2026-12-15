@@ -1,7 +1,7 @@
 /*
  * XPilot TNG: The Next Generation - Modern SDL3 Client
- * Net display: one compact line bottom right with input lag, received
- * kB/s and client fps, plus packet loss/drop only while they occur.
+ * Net display: one compact line bottom right with input lag and client
+ * fps, plus packet loss/drop only while they occur.
  * A traffic light dot summarizes the connection quality.
  */
 
@@ -21,32 +21,18 @@ static const char *Net_transport_name(void)
 
 void SDL3_Paint_net_display(void)
 {
-    static Uint64 last_ticks = 0;
-    static unsigned long last_bytes = 0;
-    static double kbps = 0.0;
     char buf[96];
     int fps = (FPS > 0) ? (int)FPS : 50;
     int lag_ms = (int)(packet_lag_avg * 1000.0 / fps + 0.5);
     int loss = packet_loss * 100 / fps;
     int drop = packet_drop * 100 / fps;
-    Uint64 now = SDL_GetTicks();
     size_t n;
 
     if (!tng_renderer) return;
 
-    /* bytes per millisecond == kB/s */
-    if (last_ticks == 0 || net_bytes_in < last_bytes) {
-        last_ticks = now;
-        last_bytes = net_bytes_in;
-    } else if (now - last_ticks >= 1000) {
-        kbps = (double)(net_bytes_in - last_bytes) / (double)(now - last_ticks);
-        last_ticks = now;
-        last_bytes = net_bytes_in;
-    }
-
     /* fixed field widths (monospace font) keep the box from jittering */
-    n = (size_t)snprintf(buf, sizeof(buf), "%4d ms  %5.1f kB/s  %3d fps",
-                         MIN(lag_ms, 9999), MIN(kbps, 999.9),
+    n = (size_t)snprintf(buf, sizeof(buf), "%4d ms  %3d fps",
+                         MIN(lag_ms, 9999),
                          MIN((int)(clientFPS + 0.5), 999));
     if (loss > 0 && n < sizeof(buf))
         n += (size_t)snprintf(buf + n, sizeof(buf) - n, "  loss %3d%%", loss);
