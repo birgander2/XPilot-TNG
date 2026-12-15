@@ -42,6 +42,7 @@ XPilot-TNG_*.tgz
 # Windows cross build (build_win.sh)
 build-win/
 XPilot-TNG_*windows*.zip
+XPilot-TNG_*windows*_setup.exe
 build_win.sh
 build_docker.sh
 Dockerfile
