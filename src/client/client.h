@@ -75,6 +75,7 @@ typedef struct {
     bool showMessages;
     bool showMyShipShape;
     bool showNastyShots;
+    bool showRobotKills;
     bool showShipShapes;
     bool showShipShapesHack;
     bool slidingRadar;

@@ -326,6 +326,32 @@ static bool Msg_is_game_msg(const char *message)
     return true;
 }
 
+/*
+ * True if a game message is about robots only: it starts with a robot's
+ * nick and mentions no human player. Used to hide robot-vs-robot noise.
+ */
+static bool Msg_is_robot_only(const char *message)
+{
+    bool starts_with_robot = false;
+
+    for (int i = 0; i < num_others; i++) {
+	const other_t *o = &Others[i];
+	bool robot = (o->mychar == 'R' || o->mychar == 'S'
+		      || o->mychar == 'T');
+	size_t len = strlen(o->nick_name);
+
+	if (len == 0)
+	    continue;
+	if (robot) {
+	    if (strncmp(message, o->nick_name, len) == 0
+		&& message[len] == ' ')
+		starts_with_robot = true;
+	} else if (strstr(message, o->nick_name) != NULL)
+	    return false;
+    }
+    return starts_with_robot;
+}
+
 static void Msg_scan_game_msg(const char *message)
 {
     msgnames_t mn;
@@ -828,8 +854,11 @@ void Add_message(const char *message)
 	    msg_set = GameMsg;
     }
 
-    if (is_game_msg)
+    if (is_game_msg) {
 	Msg_scan_game_msg(message);
+	if (!instruments.showRobotKills && Msg_is_robot_only(message))
+	    return;
+    }
 
     else if (Msg_is_in_angle_brackets(message))
 	Msg_scan_angle_bracketed_msg(message);

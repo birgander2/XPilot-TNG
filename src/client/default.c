@@ -923,6 +923,14 @@ xp_option_t default_options[] = {
 	"Should game messages appear on screen.\n"),
 
     XP_BOOL_OPTION(
+	"showRobotKills",
+	false,
+	&instruments.showRobotKills,
+	NULL,
+	XP_OPTFLAG_CONFIG_DEFAULT,
+	"Show game messages that involve only robots (e.g. robot kills robot).\n"),
+
+    XP_BOOL_OPTION(
 	"showItems",
 	true,
 	&instruments.showItems,
