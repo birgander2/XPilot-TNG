@@ -71,30 +71,59 @@ void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, flo
 /* Background of the scoreboard and the result popups: dark slate blue. */
 const SDL_FColor SDL3_SCORE_PANEL_BG = { 0.09f, 0.12f, 0.20f, 1.0f };
 
-/* Scoreboard style text: one pixel black shadow below right. */
-void SDL3_Draw_Text_Shadow(const char *str, float x, float y, int color_idx)
+/*
+ * Result popups.  Modern layout: scoreboard style (slate panel, shadowed
+ * text, white headings with separators, soft highlight).  Classic layout:
+ * the original grey window with gold headings.
+ */
+void SDL3_Popup_Frame(float x, float y, float w, float h)
 {
-    SDL3_Draw_Text(str, x + 1.0f, y + 1.0f, BLACK);
+    if (tng_classic_layout) {
+        SDL3_Fill_Rect(x - 2.0f, y - 2.0f, w + 4.0f, h + 4.0f, borderColor);
+        SDL3_Fill_Rect(x, y, w, h, windowColor);
+    } else {
+        SDL3_Fill_Panel_Color(x, y, w, h, 8.0f, SDL3_SCORE_PANEL_BG);
+    }
+}
+
+void SDL3_Popup_Text(const char *str, float x, float y, int color_idx)
+{
+    if (!tng_classic_layout)
+        SDL3_Draw_Text(str, x + 1.0f, y + 1.0f, BLACK);
     SDL3_Draw_Text(str, x, y, color_idx);
 }
 
-void SDL3_Draw_Text_Len_Shadow(const char *str, int len, float x, float y, int color_idx)
+void SDL3_Popup_Text_Len(const char *str, int len, float x, float y, int color_idx)
 {
-    SDL3_Draw_Text_Len(str, len, x + 1.0f, y + 1.0f, BLACK);
+    if (!tng_classic_layout)
+        SDL3_Draw_Text_Len(str, len, x + 1.0f, y + 1.0f, BLACK);
     SDL3_Draw_Text_Len(str, len, x, y, color_idx);
 }
 
-/* Scoreboard style separator below a heading, in color_idx at 35%. */
-void SDL3_Panel_Separator(float x1, float x2, float y, int color_idx)
+int SDL3_Popup_Heading_Color(void)
 {
+    return tng_classic_layout ? XP_COLOR_GOLD : XP_COLOR_WHITE;
+}
+
+int SDL3_Popup_Footer_Color(void)
+{
+    return tng_classic_layout ? XP_COLOR_GREEN : XP_COLOR_GRAY;
+}
+
+/* Separator below a heading, in color_idx at 35%; none in classic. */
+void SDL3_Popup_Separator(float x1, float x2, float y, int color_idx)
+{
+    if (tng_classic_layout)
+        return;
+
     SDL_FColor c = SDL3_Get_FColor(color_idx);
 
     SDL_SetRenderDrawColorFloat(tng_renderer, c.r, c.g, c.b, 0.35f);
     SDL_RenderLine(tng_renderer, x1, y, x2, y);
 }
 
-/* Highlight bar behind a fresh record row. */
-void SDL3_Panel_Highlight(float x, float y, float w, float h)
+/* Soft highlight bar behind a fresh record row (modern layout). */
+void SDL3_Popup_Highlight(float x, float y, float w, float h)
 {
     SDL_FRect r = { x, y, w, h };
 

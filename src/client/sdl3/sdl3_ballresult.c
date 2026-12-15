@@ -128,22 +128,23 @@ static void Br_render(br_popup_t *p)
 
     Br_layout(p, &x, &y, &w, &h);
     SDL_SetRenderClipRect(tng_renderer, NULL);
-    SDL3_Fill_Panel_Color(x, y, w, h, 8.0f, SDL3_SCORE_PANEL_BG);
+    SDL3_Popup_Frame(x, y, w, h);
 
     if (p->dm)
         snprintf(buf, sizeof(buf), "%s: %.40s",
                  r->reason == HIGHSCORE_DM_RECORD ? "New highscore" : "Highscores", r->map);
     else
         snprintf(buf, sizeof(buf), "New ballrun record: %.40s", r->map);
-    SDL3_Draw_Text_Shadow(buf, x + BR_PAD, y + 12.0f, XP_COLOR_WHITE);
-    SDL3_Panel_Separator(x + BR_PAD, x + w - BR_PAD, y + 27.0f, XP_COLOR_WHITE);
+    SDL3_Popup_Text(buf, x + BR_PAD, y + 12.0f, XP_COLOR_WHITE);
+    SDL3_Popup_Separator(x + BR_PAD, x + w - BR_PAD, y + 27.0f, XP_COLOR_WHITE);
     cy = y + BR_TITLE_H;
 
-    SDL3_Draw_Text_Shadow(p->dm ? "Top 10 scores" : "Top 10 ballruns", x + BR_PAD, cy, XP_COLOR_WHITE);
-    SDL3_Panel_Separator(x + BR_PAD, x + w - BR_PAD, cy + 12.0f, XP_COLOR_WHITE);
+    SDL3_Popup_Text(p->dm ? "Top 10 scores" : "Top 10 ballruns", x + BR_PAD, cy,
+                    SDL3_Popup_Heading_Color());
+    SDL3_Popup_Separator(x + BR_PAD, x + w - BR_PAD, cy + 12.0f, XP_COLOR_WHITE);
     cy += BR_ROW_H;
     if (r->ntop == 0)
-        SDL3_Draw_Text_Shadow(p->dm ? "no scores yet" : "no times yet", x + BR_PAD, cy, XP_COLOR_GRAY);
+        SDL3_Popup_Text(p->dm ? "no scores yet" : "no times yet", x + BR_PAD, cy, XP_COLOR_GRAY);
     for (int i = 0; i < r->ntop; i++, cy += BR_ROW_H) {
         const race_result_line_t *l = &r->top[i];
         time_t when = (time_t)l->other;
@@ -153,26 +154,30 @@ static void Br_render(br_popup_t *p)
         bool fresh = (l->flags & HIGHSCORE_F_NEW) != 0;
         int dcolor = XP_COLOR_GRAY;
 
-        if (fresh)              /* soft green bar behind the new entry */
-            SDL3_Panel_Highlight(x + BR_PAD - 4.0f, cy - 2.0f, w - 2 * BR_PAD + 8.0f,
+        if (fresh && tng_classic_layout) {      /* solid green bar, dark text */
+            SDL3_Fill_Rect(x + 4.0f, cy - 2.0f, w - 8.0f, (float)BR_ROW_H, XP_COLOR_GREEN);
+            color = dcolor = XP_COLOR_BLACK;
+        } else if (fresh) {                     /* soft green bar behind it */
+            SDL3_Popup_Highlight(x + BR_PAD - 4.0f, cy - 2.0f, w - 2 * BR_PAD + 8.0f,
                                  (float)BR_ROW_H);
+        }
         snprintf(buf, sizeof(buf), "%2d.%s", l->rank,
                  (l->flags & HIGHSCORE_F_NEW) ? "*" : " ");
-        SDL3_Draw_Text_Shadow(buf, x + BR_PAD, cy, color);
-        SDL3_Draw_Text_Len_Shadow(l->name, (int)strnlen(l->name, 20), x + BR_PAD + 34.0f, cy, color);
+        SDL3_Popup_Text(buf, x + BR_PAD, cy, color);
+        SDL3_Popup_Text_Len(l->name, (int)strnlen(l->name, 20), x + BR_PAD + 34.0f, cy, color);
         if (p->dm)
             snprintf(buf, sizeof(buf), "%d.%d", l->time_ms / 10, l->time_ms % 10);
         else
             Br_format(l->time_ms, buf, sizeof(buf));
-        SDL3_Draw_Text_Shadow(buf, x + w - BR_PAD - 84.0f - SDL3_Text_Width(buf), cy, color);
+        SDL3_Popup_Text(buf, x + w - BR_PAD - 84.0f - SDL3_Text_Width(buf), cy, color);
         if (tm != NULL && snprintf(date, sizeof(date), "%02d.%02d.%02d", tm->tm_mday,
                                     tm->tm_mon + 1, tm->tm_year % 100) > 0)
-            SDL3_Draw_Text_Shadow(date, x + w - BR_PAD - SDL3_Text_Width(date), cy, dcolor);
+            SDL3_Popup_Text(date, x + w - BR_PAD - SDL3_Text_Width(date), cy, dcolor);
     }
 
-    SDL3_Draw_Text_Shadow(p->dm ? "* new highscore   Esc, Enter or a click closes"
+    SDL3_Popup_Text(p->dm ? "* new highscore   Esc, Enter or a click closes"
                          : "* new record   Esc, Enter or a click closes",
-                   x + BR_PAD, y + h - BR_FOOTER_H + 6.0f, XP_COLOR_GRAY);
+                   x + BR_PAD, y + h - BR_FOOTER_H + 6.0f, SDL3_Popup_Footer_Color());
 }
 
 void SDL3_BallResult_Render(void)

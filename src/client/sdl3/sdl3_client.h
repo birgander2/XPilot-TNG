@@ -261,10 +261,13 @@ void SDL3_Modern_Handle_Mouse_Motion(int x, int y);
 /* Overlay panels and the net display */
 void SDL3_Fill_Panel(float x, float y, float w, float h, float radius);
 extern const SDL_FColor SDL3_SCORE_PANEL_BG;
-void SDL3_Draw_Text_Shadow(const char *str, float x, float y, int color_idx);
-void SDL3_Draw_Text_Len_Shadow(const char *str, int len, float x, float y, int color_idx);
-void SDL3_Panel_Separator(float x1, float x2, float y, int color_idx);
-void SDL3_Panel_Highlight(float x, float y, float w, float h);
+void SDL3_Popup_Frame(float x, float y, float w, float h);
+void SDL3_Popup_Text(const char *str, float x, float y, int color_idx);
+int  SDL3_Popup_Heading_Color(void);
+int  SDL3_Popup_Footer_Color(void);
+void SDL3_Popup_Text_Len(const char *str, int len, float x, float y, int color_idx);
+void SDL3_Popup_Separator(float x1, float x2, float y, int color_idx);
+void SDL3_Popup_Highlight(float x, float y, float w, float h);
 void SDL3_Fill_Panel_Color(float x, float y, float w, float h, float radius, SDL_FColor bg);
 void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, float bg_alpha);
 void SDL3_Fill_Dot(float cx, float cy, float r, SDL_FColor col);
