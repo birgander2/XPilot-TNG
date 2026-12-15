@@ -79,8 +79,7 @@ static void Paint_title_row(void)
     char clock_buf[16] = "";
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
-    const char *title = "XPilot TNG " VERSION;
-    float ty = LAYOUT_MARGIN + (BAR_H - 12.0f) / 2;
+    float ty = SDL3_Text_Centered_Y(LAYOUT_MARGIN, BAR_H);
     /* the title box shares the column with the quit button left of it */
     float tx = LAYOUT_MARGIN + BAR_H + LAYOUT_GAP;
     float tw = COLUMN_W - BAR_H - LAYOUT_GAP;
@@ -89,7 +88,9 @@ static void Paint_title_row(void)
         snprintf(clock_buf, sizeof(clock_buf), "%02d:%02d", tm->tm_hour, tm->tm_min);
 
     SDL3_Fill_Panel(tx, LAYOUT_MARGIN, tw, BAR_H, PANEL_RADIUS);
-    SDL3_Draw_Text_Len_Color(title, (int)strlen(title), tx + 8.0f, ty, text_dim);
+    tx += 8.0f;
+    tx += SDL3_Draw_Title_Text("XPilot TNG", true, tx, LAYOUT_MARGIN, BAR_H, text_dim);
+    SDL3_Draw_Title_Text(" " VERSION, false, tx, LAYOUT_MARGIN, BAR_H, text_dim);
     if (clock_buf[0]) {
         float cw = SDL3_Text_Width(clock_buf);
 

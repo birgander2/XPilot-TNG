@@ -105,6 +105,10 @@ float SDL3_Prop_Text_Width(const char *str);
 float SDL3_Prop_Text_Width_Len(const char *str, int len);
 int   SDL3_Prop_Index_At(const char *str, float rel_x);
 void  SDL3_Prop_Draw_Text(const char *str, float x, float y, int color_idx);
+/* Larger title font; capitals centred in the box, returns drawn width */
+float SDL3_Draw_Title_Text(const char *str, bool bold, float x,
+                           float box_y, float box_h, SDL_Color col);
+float SDL3_Text_Centered_Y(float box_y, float box_h);
 void  SDL3_Draw_Text(const char *str, float x, float y, int color_idx);
 void  SDL3_Draw_Text_Len(const char *str, int len, float x, float y, int color_idx);
 void  SDL3_Draw_Text_Len_Color(const char *str, int len, float x, float y, SDL_Color col);

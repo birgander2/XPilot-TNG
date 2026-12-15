@@ -16,6 +16,7 @@
 static SDL_Texture *font_texture = NULL;
 static float        glyph_advance = 8.0f;
 static float        font_y_offset = 0.0f;
+static float        glyph_cap_h = 9.0f;
 static float        glyph_w[256];
 static float        glyph_h[256];
 static bool         ttf_initialized = false;
@@ -145,6 +146,8 @@ int SDL3_Init_Font(void)
     int minx = 0, maxx = 0, miny = 0, maxy = 0, adv = 8;
     if (TTF_GetGlyphMetrics(ttf_font, 'M', &minx, &maxx, &miny, &maxy, &adv) && adv > 0) {
         glyph_advance = (float)adv;
+        if (maxy > 0)
+            glyph_cap_h = (float)maxy;
     } else {
         glyph_advance = 8.0f;
     }
@@ -213,6 +216,8 @@ int SDL3_Init_Font(void)
     return 0;
 }
 
+static void Cleanup_Title_Text(void);
+
 void SDL3_Cleanup_Font(void)
 {
     if (font_texture) {
@@ -223,10 +228,18 @@ void SDL3_Cleanup_Font(void)
         SDL_DestroyTexture(prop_texture);
         prop_texture = NULL;
     }
+    Cleanup_Title_Text();
     if (ttf_initialized) {
         TTF_Quit();
         ttf_initialized = false;
     }
+}
+
+/* y for SDL3_Draw_Text* so that capitals sit centred in [box_y, box_y + box_h]. */
+float SDL3_Text_Centered_Y(float box_y, float box_h)
+{
+    /* the atlas places the cap top 1px below y (see font_y_offset) */
+    return box_y + (box_h - glyph_cap_h) / 2.0f - 1.0f;
 }
 
 float SDL3_Text_Width_Len(int len)
@@ -446,4 +459,100 @@ void SDL3_Prop_Draw_Text(const char *str, float x, float y, int color_idx)
         }
         cur_x += prop_adv[c];
     }
+}
+
+/* ---- Title text: DejaVu Sans at a larger size, regular or bold ---- */
+
+#define TITLE_PTSIZE    14.0f
+
+typedef struct {
+    SDL_Texture *tex;
+    char         str[64];
+    float        w, h;
+    float        cap_top;   /* cap top below the texture top */
+    float        cap_h;
+} title_text_t;
+
+static title_text_t title_cache[2];  /* [0] regular, [1] bold */
+
+static void Cleanup_Title_Text(void)
+{
+    for (int i = 0; i < 2; i++) {
+        if (title_cache[i].tex)
+            SDL_DestroyTexture(title_cache[i].tex);
+        title_cache[i] = (title_text_t){0};
+    }
+}
+
+static bool Render_Title_Text(title_text_t *t, const char *str, bool bold)
+{
+    if (t->tex && strcmp(t->str, str) == 0)
+        return true;
+    if (t->tex)
+        SDL_DestroyTexture(t->tex);
+    *t = (title_text_t){0};
+    if (!ttf_initialized)
+        return false;
+
+    TTF_Font *font = Open_Font_Named(bold ? "DejaVuSans-Bold.ttf" : "DejaVuSans.ttf",
+                                     TITLE_PTSIZE);
+    if (!font)
+        return false;
+    TTF_SetFontHinting(font, TTF_HINTING_LIGHT);
+
+    int maxy = 0;
+    if (!TTF_GetGlyphMetrics(font, 'X', NULL, NULL, NULL, &maxy, NULL) || maxy <= 0)
+        maxy = (int)(TITLE_PTSIZE * 0.73f);
+    int ascent = TTF_GetFontAscent(font);
+
+    SDL_Color white = { 255, 255, 255, 255 };
+    SDL_Surface *surf = TTF_RenderText_Blended(font, str, 0, white);
+    TTF_CloseFont(font);
+    if (!surf)
+        return false;
+
+    t->tex = SDL_CreateTextureFromSurface(tng_renderer, surf);
+    t->w = (float)surf->w;
+    t->h = (float)surf->h;
+    SDL_DestroySurface(surf);
+    if (!t->tex)
+        return false;
+    SDL_SetTextureBlendMode(t->tex, SDL_BLENDMODE_BLEND);
+    t->cap_h = (float)maxy;
+    t->cap_top = (float)(ascent - maxy);
+    strlcpy(t->str, str, sizeof(t->str));
+    return true;
+}
+
+/*
+ * Draw a short title string with its capitals centred vertically in
+ * [box_y, box_y + box_h]. Returns the drawn width. Falls back to the
+ * monospace font (doubled for bold) if the TTF font is unavailable.
+ */
+float SDL3_Draw_Title_Text(const char *str, bool bold, float x,
+                           float box_y, float box_h, SDL_Color col)
+{
+    if (!str || !tng_renderer)
+        return 0.0f;
+
+    title_text_t *t = &title_cache[bold ? 1 : 0];
+    if (!Render_Title_Text(t, str, bold)) {
+        float y = SDL3_Text_Centered_Y(box_y, box_h);
+        int len = (int)strlen(str);
+
+        SDL3_Draw_Text_Len_Color(str, len, x, y, col);
+        if (bold)
+            SDL3_Draw_Text_Len_Color(str, len, x + 1.0f, y, col);
+        return SDL3_Text_Width_Len(len) + (bold ? 1.0f : 0.0f);
+    }
+
+    SDL_SetTextureColorMod(t->tex, col.r, col.g, col.b);
+    SDL_SetTextureAlphaMod(t->tex, col.a);
+    SDL_FRect dst = {
+        SDL_roundf(x),
+        SDL_roundf(box_y + (box_h - t->cap_h) / 2.0f - t->cap_top),
+        t->w, t->h
+    };
+    SDL_RenderTexture(tng_renderer, t->tex, NULL, &dst);
+    return t->w;
 }
