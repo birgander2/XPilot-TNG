@@ -1,7 +1,8 @@
 /*
  * XPilot TNG: The Next Generation - Modern SDL3 Client
  * Modern window layout: the playfield fills the window, radar and
- * scoreboard float top left, an icon bar sits top right.  The net
+ * scoreboard float top left below a quit button and title row, a
+ * fullscreen button sits top right.  The net
  * display (sdl3_netstats.c) is shared with the classic layout.
  */
 
@@ -14,11 +15,10 @@
 #define COLUMN_W        262.0f          /* radar (256) plus panel inset */
 #define RADAR_INSET     3.0f
 #define BAR_H           22.0f
-#define ICON_SZ         22.0f
-#define ICON_GAP        2.0f
 #define PANEL_RADIUS    6.0f
 
-enum { ICON_FX, ICON_FULLSCREEN, ICON_QUIT, NUM_ICONS };
+/* Quit sits left of the title, fullscreen alone in the top right corner. */
+enum { ICON_QUIT, ICON_FULLSCREEN, NUM_ICONS };
 
 static int icon_hover = -1;
 static int icon_pressed = -1;
@@ -45,11 +45,10 @@ static float Radar_panel_h(void)
 
 static SDL_FRect Icon_rect(int i)
 {
-    float bar_w = NUM_ICONS * ICON_SZ + (NUM_ICONS + 1) * ICON_GAP;
-    float x0 = (float)top_width - LAYOUT_MARGIN - bar_w;
+    float x = (i == ICON_QUIT) ? LAYOUT_MARGIN
+                               : (float)top_width - LAYOUT_MARGIN - BAR_H;
 
-    return (SDL_FRect){ x0 + ICON_GAP + i * (ICON_SZ + ICON_GAP),
-                        LAYOUT_MARGIN, ICON_SZ, ICON_SZ };
+    return (SDL_FRect){ x, LAYOUT_MARGIN, BAR_H, BAR_H };
 }
 
 static int Icon_at(int x, int y)
@@ -72,7 +71,7 @@ float SDL3_Modern_Messages_X(void)
 }
 
 /* ------------------------------------------------------------------ */
-/* Title row and icon bar                                              */
+/* Title row and buttons                                               */
 /* ------------------------------------------------------------------ */
 
 static void Paint_title_row(void)
@@ -82,12 +81,15 @@ static void Paint_title_row(void)
     struct tm *tm = localtime(&now);
     const char *title = "XPilot TNG " VERSION;
     float ty = LAYOUT_MARGIN + (BAR_H - 12.0f) / 2;
+    /* the title box shares the column with the quit button left of it */
+    float tx = LAYOUT_MARGIN + BAR_H + LAYOUT_GAP;
+    float tw = COLUMN_W - BAR_H - LAYOUT_GAP;
 
     if (tm)
         snprintf(clock_buf, sizeof(clock_buf), "%02d:%02d", tm->tm_hour, tm->tm_min);
 
-    SDL3_Fill_Panel(LAYOUT_MARGIN, LAYOUT_MARGIN, COLUMN_W, BAR_H, PANEL_RADIUS);
-    SDL3_Draw_Text_Len_Color(title, (int)strlen(title), LAYOUT_MARGIN + 8.0f, ty, text_dim);
+    SDL3_Fill_Panel(tx, LAYOUT_MARGIN, tw, BAR_H, PANEL_RADIUS);
+    SDL3_Draw_Text_Len_Color(title, (int)strlen(title), tx + 8.0f, ty, text_dim);
     if (clock_buf[0]) {
         float cw = SDL3_Text_Width(clock_buf);
 
@@ -106,34 +108,13 @@ static void Paint_icon(int i, SDL_FRect r)
     bool hot = (i == icon_hover);
     float a = hot ? 1.0f : 0.6f;
     float x0 = r.x + 6, y0 = r.y + 6, x1 = r.x + r.w - 6, y1 = r.y + r.h - 6;
-    float mx = r.x + r.w / 2, my = r.y + r.h / 2;
 
-    if (hot) {
-        SDL_SetRenderDrawColorFloat(tng_renderer, 1.0f, 1.0f, 1.0f,
-                                    icon_pressed == i ? 0.25f : 0.12f);
-        SDL_RenderFillRect(tng_renderer, &r);
+    SDL3_Fill_Panel(r.x, r.y, r.w, r.h, PANEL_RADIUS);
+    if (hot && icon_pressed == i) {
+        x0 += 1; y0 += 1; x1 -= 1; y1 -= 1;
     }
 
     switch (i) {
-    case ICON_FX: {
-        /* four-pointed spark; dimmed when the effects are off */
-        bool on = !Fx_classic();
-        float k = 2.0f;
-
-        if (on)
-            SDL_SetRenderDrawColorFloat(tng_renderer, 1.0f, 0.86f, 0.25f, a);
-        else
-            SDL_SetRenderDrawColorFloat(tng_renderer, 0.6f, 0.6f, 0.6f, a * 0.7f);
-        SDL_FPoint p[9] = {
-            { mx, y0 - 1 }, { mx + k, my - k }, { x1 + 1, my }, { mx + k, my + k },
-            { mx, y1 + 1 }, { mx - k, my + k }, { x0 - 1, my }, { mx - k, my - k },
-            { mx, y0 - 1 }
-        };
-        SDL_RenderLines(tng_renderer, p, 9);
-        if (!on)
-            Line(x0, y1, x1, y0);
-        break;
-    }
     case ICON_FULLSCREEN: {
         /* four corner brackets */
         float l = 4.0f;
@@ -160,12 +141,8 @@ static void Paint_icon(int i, SDL_FRect r)
     }
 }
 
-static void Paint_icon_bar(void)
+static void Paint_icons(void)
 {
-    SDL_FRect first = Icon_rect(0);
-    float bar_w = NUM_ICONS * ICON_SZ + (NUM_ICONS + 1) * ICON_GAP;
-
-    SDL3_Fill_Panel(first.x - ICON_GAP, LAYOUT_MARGIN, bar_w, BAR_H, PANEL_RADIUS);
     for (int i = 0; i < NUM_ICONS; i++)
         Paint_icon(i, Icon_rect(i));
 }
@@ -195,7 +172,7 @@ void SDL3_Render_Modern_Layout(void)
     }
 
     SDL_SetRenderClipRect(tng_renderer, NULL);
-    Paint_icon_bar();
+    Paint_icons();
 }
 
 /* ------------------------------------------------------------------ */
@@ -229,10 +206,6 @@ bool SDL3_Modern_Handle_Mouse_Up(int x, int y)
         return true;
 
     switch (pressed) {
-    case ICON_FX:
-        Set_option("classicGraphics", Fx_classic() ? "false" : "true",
-                   xp_option_origin_config);
-        break;
     case ICON_FULLSCREEN:
         Toggle_fullscreen();
         break;

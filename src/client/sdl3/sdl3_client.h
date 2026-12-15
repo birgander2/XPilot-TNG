@@ -247,7 +247,7 @@ void Paint_clock(bool redraw);
 void Paint_radar_at(float ox, float oy, bool translucent);
 void SDL3_Paint_score_overlay(float x, float y, float w, float max_h);
 
-/* Modern layout: floating radar, scoreboard and icon bar */
+/* Modern layout: floating radar, scoreboard, title row and buttons */
 void SDL3_Render_Modern_Layout(void);
 float SDL3_Modern_Messages_X(void);
 bool SDL3_Modern_Handle_Mouse_Down(int x, int y);

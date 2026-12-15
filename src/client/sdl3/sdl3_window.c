@@ -188,7 +188,7 @@ void Paint_frame(void)
     }
 
     /* 8. Classic: left sidebar (radar, buttons, scoreboard or config).
-     *    Modern: floating radar, scoreboard and icon bar. */
+     *    Modern: floating radar, scoreboard, title row and buttons. */
     SDL_SetRenderClipRect(tng_renderer, NULL);
     if (!tng_classic_layout)
         SDL3_Render_Modern_Layout();
