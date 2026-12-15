@@ -26,7 +26,7 @@ void SDL3_Paint_net_display(void)
     static double kbps = 0.0;
     char buf[96];
     int fps = (FPS > 0) ? (int)FPS : 50;
-    int lag_ms = packet_lag * 1000 / fps;
+    int lag_ms = (int)(packet_lag_avg * 1000.0 / fps + 0.5);
     int loss = packet_loss * 100 / fps;
     int drop = packet_drop * 100 / fps;
     Uint64 now = SDL_GetTicks();

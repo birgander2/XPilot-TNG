@@ -131,6 +131,7 @@ int	packet_size;		/* Current frame update packet size */
 int	packet_loss;		/* lost packets per second */
 int	packet_drop;		/* dropped packets per second */
 int	packet_lag;		/* approximate lag in frames */
+double	packet_lag_avg;		/* smoothed lag in frames */
 unsigned long	net_bytes_in;	/* total bytes of frame data received */
 char	*packet_measure;	/* packet measurement in a second */
 long	packet_loop;		/* start of measurement */
