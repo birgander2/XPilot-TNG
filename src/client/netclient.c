@@ -84,6 +84,7 @@ static long		last_keyboard_change,
 static long		keyboard_change[KEYBOARD_STORE],
 			keyboard_update[KEYBOARD_STORE],
 			keyboard_acktime[KEYBOARD_STORE];
+static int		lag_avg_samples = 0;	/* samples in packet_lag_avg, max 10 */
 static char		talk_str[MAX_CHARS];
 
 
@@ -829,6 +830,8 @@ void Net_init_lag_measurement(void)
     int i;
 
     packet_lag = 0;
+    packet_lag_avg = 0.0;
+    lag_avg_samples = 0;
     keyboard_delta = 0;
     for (i = 0; i < KEYBOARD_STORE; i++) {
 	keyboard_change[i] = -1;
@@ -1010,6 +1013,30 @@ static void Net_lag_measurement(long key_ack)
 	if (keyboard_change[i] == key_ack
 	    && keyboard_acktime[i] == -1) {
 	    keyboard_acktime[i] =last_loops - 1;
+	    /*
+	     * Smoothed lag for the display.  The average below rarely
+	     * covers more than one sample: acknowledged slots are the
+	     * first to be reused by Net_keyboard_track().
+	     */
+	    {
+		double sample = (double)(keyboard_acktime[i] - keyboard_update[i]);
+
+		int fps = (FPS > 0) ? (int)FPS : 50;
+
+		/*
+		 * Samples over 2 s are stale (e.g. a key change sent before
+		 * the first frame); ignore them.  The first 10 samples form
+		 * a plain mean so the value settles at once, then a moving
+		 * average takes over.
+		 */
+		if (sample < 0.0)
+		    sample = 0.0;
+		if (sample <= 2.0 * fps) {
+		    if (lag_avg_samples < 10)
+			lag_avg_samples++;
+		    packet_lag_avg += (sample - packet_lag_avg) / lag_avg_samples;
+		}
+	    }
 #if 0
 	    printf("A;%d;%ld;%ld ",
 		   i, keyboard_change[i], keyboard_acktime[i]);
