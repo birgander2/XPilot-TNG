@@ -168,7 +168,6 @@ void Paint_frame(void)
         Paint_meters();
         Paint_HUD();
         Paint_recording();
-        Paint_HUD_values();
 
         Rectangle_end();
         Segment_end();
@@ -190,6 +189,10 @@ void Paint_frame(void)
         SDL_SetRenderClipRect(tng_renderer, NULL);
         SDL3_Render_Sidebar();
     }
+
+    /* 8b. Net display (lag, kB/s, fps, loss) bottom right */
+    SDL_SetRenderClipRect(tng_renderer, NULL);
+    SDL3_Paint_net_display();
 
     /* 9. Render UI Overlays (MENU pulldown, ABOUT window, KEYS/MOTD viewer) */
     SDL3_Render_UI_Overlays();

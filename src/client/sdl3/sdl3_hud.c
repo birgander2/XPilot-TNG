@@ -134,7 +134,6 @@ void Paint_score_objects(void)
 void Paint_meters(void)
 {
     int y = 20, color;
-    int fps_val = (int)(FPS > 0 ? FPS : 50);
 
     if (fuelMeterColor)
         Paint_meter(-10, y += 20, "Fuel",
@@ -168,19 +167,7 @@ void Paint_meters(void)
             controlTime = 0.0;
     }
 
-    if (packetSizeMeterColor)
-        Paint_meter(-10, y += 20, "Packet",
-                    (packet_size >= 4096) ? 4096 : packet_size, 4096,
-                    packetSizeMeterColor);
-    if (packetLossMeterColor)
-        Paint_meter(-10, y += 20, "Loss", packet_loss, fps_val,
-                    packetLossMeterColor);
-    if (packetDropMeterColor)
-        Paint_meter(-10, y += 20, "Drop", packet_drop, fps_val,
-                    packetDropMeterColor);
-    if (packetLagMeterColor)
-        Paint_meter(-10, y += 20, "Lag", MIN(packet_lag, 1 * fps_val), 1 * fps_val,
-                    packetLagMeterColor);
+    /* packet size/loss/drop/lag: shown by the net display (sdl3_netstats.c) */
 
     if (temporaryMeterColor) {
         if (thrusttime >= 0 && thrusttimemax > 0)

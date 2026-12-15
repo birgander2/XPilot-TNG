@@ -1062,6 +1062,7 @@ static int Net_read(frame_buf_t *frame)
 	    return 0;
 	}
 	last_recv_anything = time(NULL);
+	net_bytes_in += (unsigned long)frame->sbuf.len;
 	/*IFWINDOWS( Trace("Net_read: read %d bytes type=%d\n",
 	  frame->sbuf.len, frame->sbuf.ptr[0]) ); */
 	if (frame->sbuf.ptr[0] != PKT_START)

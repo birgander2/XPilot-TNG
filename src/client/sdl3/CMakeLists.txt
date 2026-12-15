@@ -11,6 +11,8 @@ add_executable(xpilot-tng-client
     sdl3_hud.c
     sdl3_radar.c
     sdl3_sidebar.c
+    sdl3_panel.c
+    sdl3_netstats.c
     sdl3_input.c
     sdl3_audio.c
     sdl3_glue.c

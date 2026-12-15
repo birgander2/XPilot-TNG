@@ -609,6 +609,7 @@ extern int	packet_size;		/* Current frame update packet size */
 extern int	packet_loss;		/* lost packets per second */
 extern int	packet_drop;		/* dropped packets per second */
 extern int	packet_lag;		/* approximate lag in frames */
+extern unsigned long	net_bytes_in;	/* total bytes of frame data received */
 extern char	*packet_measure;	/* packet measurement in a second */
 extern long	packet_loop;		/* start of measurement */
 

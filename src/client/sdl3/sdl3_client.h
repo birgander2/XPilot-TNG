@@ -237,6 +237,11 @@ bool SDL3_UI_Handle_Mouse_Up(int x, int y, int button);
 bool SDL3_UI_Handle_Mouse_Motion(int x, int y);
 bool SDL3_UI_Handle_Mouse_Wheel(int x, int y, float wheel_y);
 void Paint_clock(bool redraw);
+
+/* Overlay panels and the net display */
+void SDL3_Fill_Panel(float x, float y, float w, float h, float radius);
+void SDL3_Fill_Dot(float cx, float cy, float r, SDL_FColor col);
+void SDL3_Paint_net_display(void);
 const char *Xp_keysym_to_string(xp_keysym_t ks);
 
 /* Input */
