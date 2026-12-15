@@ -106,6 +106,7 @@ private:
     struct Fx {
         bool classic = false;            // classicGraphics: all modern effects off
         bool fullscreen = true;          // fullScreen: start the game in fullscreen
+        bool classic_layout = true;      // classicLayout: radar and scores in a sidebar
         bool explosions = true;          // fxExplosions
         bool sparks = true;              // fxSparks
         bool mine_explosions = true;     // fxMineExplosions

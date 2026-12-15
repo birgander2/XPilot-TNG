@@ -1431,7 +1431,7 @@ xp_option_t default_options[] = {
 
     XP_BOOL_OPTION(
 	"classicLayout",
-	false,
+	true,
 	&classic_layout,
 	NULL,
 	XP_OPTFLAG_CONFIG_DEFAULT,

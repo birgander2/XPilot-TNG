@@ -350,6 +350,7 @@ void ProfileEditor::Load(const std::string& stock_ships_path, bool keep_unsaved)
     net_.key_turn_rate = get_int("keyTurnRate", 630, 30, 2000);
     fx_.classic = get_bool("classicGraphics", false);
     fx_.fullscreen = get_bool("fullScreen", true);
+    fx_.classic_layout = get_bool("classicLayout", true);
     fx_.explosions = get_bool("fxExplosions", true);
     fx_.sparks = get_bool("fxSparks", true);
     fx_.mine_explosions = get_bool("fxMineExplosions", true);
@@ -442,6 +443,7 @@ std::vector<std::pair<std::string, std::string>> ProfileEditor::FxValues() const
     return {
         {"classicGraphics", b(fx_.classic)},
         {"fullScreen", b(fx_.fullscreen)},
+        {"classicLayout", b(fx_.classic_layout)},
         {"fxExplosions", b(fx_.explosions)},
         {"fxSparks", b(fx_.sparks)},
         {"fxMineExplosions", b(fx_.mine_explosions)},
@@ -812,8 +814,14 @@ void ProfileEditor::RenderNetwork() {
 }
 
 void ProfileEditor::RenderFx() {
+    // the radio buttons of both rows start in the same column
+    const float col = ImGui::GetCursorPosX()
+        + std::max(ImGui::CalcTextSize("Graphic style:").x, ImGui::CalcTextSize("Panel layout:").x)
+        + ImGui::GetStyle().ItemSpacing.x * 2;
     ImGui::Spacing();
-    ImGui::SeparatorText("Look");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Graphic style:");
+    ImGui::SameLine(col);
     int look = fx_.classic ? 0 : 1;
     ImGui::RadioButton("Classic", &look, 0);
     if (ImGui::IsItemHovered())
@@ -822,6 +830,20 @@ void ProfileEditor::RenderFx() {
     ImGui::RadioButton("Modern", &look, 1);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Explosions, sparks, contrails and other visual effects");
     fx_.classic = (look == 0);
+
+    ImGui::Spacing();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Panel layout:");
+    ImGui::SameLine(col);
+    int layout = fx_.classic_layout ? 0 : 1;
+    ImGui::RadioButton("Classic##layout", &layout, 0);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Radar and scoreboard in a sidebar on the left (xpilot.classicLayout)");
+    ImGui::SameLine();
+    ImGui::RadioButton("Modern##layout", &layout, 1);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The playfield fills the window, radar and scoreboard float on top");
+    fx_.classic_layout = (layout == 0);
 
     ImGui::Spacing();
     ImGui::Checkbox("Start fullscreen", &fx_.fullscreen);
