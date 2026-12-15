@@ -49,18 +49,23 @@ static void Fill_fan(const SDL_FPoint *pts, int n, float cx, float cy, SDL_FColo
     SDL_RenderGeometry(tng_renderer, NULL, v, n + 1, idx, ni);
 }
 
-/* Rounded black panel with a faint border, bg_alpha 1.0 is opaque. */
-void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, float bg_alpha)
+/* Rounded panel in color bg with a faint border. */
+void SDL3_Fill_Panel_Color(float x, float y, float w, float h, float radius, SDL_FColor bg)
 {
     SDL_FPoint pts[MAX_PTS + 1];
     int n = Rounded_rect_points(pts, x, y, w, h, radius);
-    const SDL_FColor bg = { 0.0f, 0.0f, 0.0f, bg_alpha };
 
     Fill_fan(pts, n, x + w / 2, y + h / 2, bg);
     pts[n] = pts[0];
     SDL_SetRenderDrawColorFloat(tng_renderer, panel_border.r, panel_border.g,
                                 panel_border.b, panel_border.a);
     SDL_RenderLines(tng_renderer, pts, n + 1);
+}
+
+/* Rounded black panel with a faint border, bg_alpha 1.0 is opaque. */
+void SDL3_Fill_Panel_Alpha(float x, float y, float w, float h, float radius, float bg_alpha)
+{
+    SDL3_Fill_Panel_Color(x, y, w, h, radius, (SDL_FColor){ 0.0f, 0.0f, 0.0f, bg_alpha });
 }
 
 /* Translucent panel: the common overlay look. */

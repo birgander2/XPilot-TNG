@@ -1317,6 +1317,54 @@ static score_row_t score_rows[MAX_SCORE_ROWS];
 static bool        score_row_used[MAX_SCORE_ROWS];
 static int         score_num_rows = 0;     /* highest entry number + 1 */
 
+/*
+ * Score table columns.  Heading and entries are built from the same
+ * widths so the labels always sit over their columns (monospace font):
+ *   mychar "c ", race (timing) "%4s ", alliance "A " (only while any
+ *   player is in an alliance), score, life " %4d", two spaces, name.
+ * Team play: mychar, score, two spaces, name "%-18s", life.
+ */
+#define SCORE_RACE_W    4
+#define SCORE_LIFE_W    4
+#define SCORE_NAME_W    18
+
+static int Score_width(void)
+{
+    return Using_score_decimals() ? 9 - showScoreDecimals : 6;
+}
+
+static bool Score_any_alliance(void)
+{
+    for (int i = 0; i < num_others; i++) {
+        if (Others[i].alliance && Others[i].alliance != ' ')
+            return true;
+    }
+    return false;
+}
+
+static void Score_heading(char *buf, size_t size)
+{
+    char race[16] = "", life[16] = "";
+
+    if (showUserName) {
+        strlcpy(buf, "NICK=USER@HOST", size);
+        return;
+    }
+    if (BIT(Setup->mode, LIMITED_LIVES))
+        snprintf(life, sizeof(life), " %*s", SCORE_LIFE_W, "LIFE");
+
+    if (BIT(Setup->mode, TEAM_PLAY)) {
+        snprintf(buf, size, "  %*s  %-*s%s",
+                 Score_width(), "SCORE", SCORE_NAME_W, "NAME", life);
+    } else {
+        if (BIT(Setup->mode, TIMING))
+            snprintf(race, sizeof(race), "%*s ", SCORE_RACE_W, "LAP");
+        snprintf(buf, size, "  %s%s%*s%s  NAME",
+                 race, Score_any_alliance() ? "AL" : "",
+                 Score_width(), "SCORE", life);
+    }
+}
+
 void Paint_score_start(void)
 {
     if (!tng_renderer) return;
@@ -1332,20 +1380,7 @@ void Paint_score_start(void)
 
     /* Draw Scoreboard Column Header (authentic NG format) */
     char headingStr[MSG_LEN];
-    if (showUserName) {
-        strlcpy(headingStr, "NICK=USER@HOST", sizeof(headingStr));
-    } else if (BIT(Setup->mode, TEAM_PLAY)) {
-        strlcpy(headingStr, "     SCORE   NAME     LIFE", sizeof(headingStr));
-    } else {
-        strlcpy(headingStr, "  ", sizeof(headingStr));
-        if (BIT(Setup->mode, TIMING))
-            strlcat(headingStr, "LAP ", sizeof(headingStr));
-        strlcpy(headingStr, " AL ", sizeof(headingStr));
-        strlcat(headingStr, "  SCORE  ", sizeof(headingStr));
-        if (BIT(Setup->mode, LIMITED_LIVES))
-            strlcat(headingStr, "LIFE", sizeof(headingStr));
-        strlcat(headingStr, " NAME", sizeof(headingStr));
-    }
+    Score_heading(headingStr, sizeof(headingStr));
 
     if (score_collect) {
         strlcpy(score_heading, headingStr, sizeof(score_heading));
@@ -1383,40 +1418,39 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
         snprintf(label, sizeof(label), "%s=%s@%s",
                  other->nick_name, other->user_name, other->host_name);
     } else {
+        /* column widths: see Score_heading() */
         if (BIT(Setup->mode, TIMING)) {
-            strlcpy(raceStr, "   ", sizeof(raceStr));
+            char lap[16] = "";
+
             if ((other->mychar == ' ' || other->mychar == 'R' || other->mychar == 'S')
                 && other->round + other->check > 0) {
                 if (other->round > 99)
-                    snprintf(raceStr, sizeof(raceStr), "%3d", other->round);
+                    snprintf(lap, sizeof(lap), "%d", other->round);
                 else
-                    snprintf(raceStr, sizeof(raceStr), "%d.%c", other->round, other->check + 'a');
+                    snprintf(lap, sizeof(lap), "%d.%c", other->round, other->check + 'a');
             }
+            snprintf(raceStr, sizeof(raceStr), "%*s ", SCORE_RACE_W, lap);
         }
-        if (BIT(Setup->mode, TEAM_PLAY)) {
-            teamStr[0] = (char)(other->team + '0');
-            teamStr[1] = ' ';
-            teamStr[2] = '\0';
-        } else {
+        if (!BIT(Setup->mode, TEAM_PLAY) && Score_any_alliance())
             snprintf(teamStr, sizeof(teamStr), "%c ", other->alliance ? other->alliance : ' ');
-        }
+        else
+            teamStr[0] = '\0';
 
-        if (BIT(Setup->mode, LIMITED_LIVES)) {
-            snprintf(lifeStr, sizeof(lifeStr), " %3d", other->life);
-        }
+        if (BIT(Setup->mode, LIMITED_LIVES))
+            snprintf(lifeStr, sizeof(lifeStr), " %*d", SCORE_LIFE_W, other->life);
 
         if (Using_score_decimals()) {
             snprintf(scoreStr, sizeof(scoreStr), "%*.*f",
-                     9 - showScoreDecimals, showScoreDecimals, other->score);
+                     Score_width(), showScoreDecimals, other->score);
         } else {
             double score = other->score;
             int sc = (int)(score >= 0.0 ? score + 0.5 : score - 0.5);
-            snprintf(scoreStr, sizeof(scoreStr), "%6d", sc);
+            snprintf(scoreStr, sizeof(scoreStr), "%*d", Score_width(), sc);
         }
 
         if (BIT(Setup->mode, TEAM_PLAY)) {
-            snprintf(label, sizeof(label), "%c %s  %-18s%s",
-                     other->mychar, scoreStr, other->nick_name, lifeStr);
+            snprintf(label, sizeof(label), "%c %s  %-*s%s",
+                     other->mychar, scoreStr, SCORE_NAME_W, other->nick_name, lifeStr);
         } else {
             snprintf(label, sizeof(label), "%c %s%s%s%s  %s",
                      other->mychar, raceStr, teamStr, scoreStr, lifeStr, other->nick_name);
@@ -1488,21 +1522,24 @@ void SDL3_Paint_score_overlay(float x, float y, float w, float max_h)
     Paint_score_table();
     score_collect = false;
 
+    /* dark slate blue panel */
+    static const SDL_FColor score_bg = { 0.09f, 0.12f, 0.20f, 1.0f };
     const float pad = (float)SCORE_BORDER;
-    const float rows_y = pad + LINE_HEIGHT + SCORE_BORDER;
+    const float head_y = pad;
+    const float rows_y = head_y + LINE_HEIGHT + SCORE_BORDER;
     float h = rows_y + (float)score_num_rows * LINE_HEIGHT + pad;
     if (h > max_h) h = max_h;
     if (h < rows_y) return;
 
-    SDL3_Fill_Panel_Alpha(x, y, w, h, 6.0f, 1.0f);
+    SDL3_Fill_Panel_Color(x, y, w, h, 6.0f, score_bg);
 
     SDL_Rect clip = { (int)x, (int)y, (int)w, (int)h };
     SDL_SetRenderClipRect(tng_renderer, &clip);
 
-    Shadow_Draw_Text(score_heading, x + pad, y + pad, scoreColor);
+    Shadow_Draw_Text(score_heading, x + pad, y + head_y, scoreColor);
     SDL_FColor sep = SDL3_Get_FColor(scoreColor);
     SDL_SetRenderDrawColorFloat(tng_renderer, sep.r, sep.g, sep.b, 0.35f);
-    SDL_RenderLine(tng_renderer, x + pad, y + pad + 12.0f, x + w - pad, y + pad + 12.0f);
+    SDL_RenderLine(tng_renderer, x + pad, y + head_y + 12.0f, x + w - pad, y + head_y + 12.0f);
 
     for (int i = 0; i < score_num_rows; i++) {
         if (!score_row_used[i]) continue;
