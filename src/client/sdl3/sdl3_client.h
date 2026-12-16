@@ -253,6 +253,14 @@ void SDL3_Paint_score_overlay(float x, float y, float w, float max_h);
 
 /* Modern layout: floating radar, scoreboard, title row and buttons */
 void SDL3_Render_Modern_Layout(void);
+
+/* Key help window */
+void SDL3_KeyHelp_Render(void);
+void SDL3_KeyHelp_Toggle(void);
+bool SDL3_KeyHelp_Handle_Key_Down(SDL_Keycode key);
+bool SDL3_KeyHelp_Handle_Mouse_Down(int mx, int my, int button);
+void SDL3_KeyHelp_Handle_Mouse_Motion(int mx, int my);
+bool SDL3_KeyHelp_Handle_Mouse_Wheel(float wheel_y);
 float SDL3_Modern_Messages_X(void);
 bool SDL3_Modern_Handle_Mouse_Down(int x, int y);
 bool SDL3_Modern_Handle_Mouse_Up(int x, int y);

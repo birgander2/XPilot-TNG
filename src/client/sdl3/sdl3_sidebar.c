@@ -1640,6 +1640,9 @@ void SDL3_Render_UI_Overlays(void)
 
     /* 7. Ballrun records popup (end of a round with a new record) */
     SDL3_BallResult_Render();
+
+    /* 8. Key help (help button of the modern layout) */
+    SDL3_KeyHelp_Render();
 }
 
 /* =========================================================================
@@ -1905,6 +1908,7 @@ bool SDL3_UI_Handle_Mouse_Motion(int x, int y)
 
     if (!tng_classic_layout)
         SDL3_Modern_Handle_Mouse_Motion(x, y);
+    SDL3_KeyHelp_Handle_Mouse_Motion(x, y);
 
     /* 1. MENU pulldown hover */
     if (menu_open) {
@@ -2132,6 +2136,8 @@ bool SDL3_UI_Handle_Mouse_Up(int x, int y, int button)
 
 bool SDL3_UI_Handle_Mouse_Wheel(int x, int y, float wheel_y)
 {
+    if (SDL3_KeyHelp_Handle_Mouse_Wheel(wheel_y))
+        return true;
     if (active_viewer.active) {
         int vx, vy, vw, vh, text_w, text_h;
         Viewer_Get_Layout(&vx, &vy, &vw, &vh, &text_w, &text_h, NULL, NULL, NULL, NULL);

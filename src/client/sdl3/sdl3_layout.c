@@ -17,8 +17,8 @@
 #define BAR_H           22.0f
 #define PANEL_RADIUS    6.0f
 
-/* Quit sits left of the title, fullscreen alone in the top right corner. */
-enum { ICON_QUIT, ICON_FULLSCREEN, NUM_ICONS };
+/* Quit sits left of the title; help and fullscreen in the top right corner. */
+enum { ICON_QUIT, ICON_HELP, ICON_FULLSCREEN, NUM_ICONS };
 
 static int icon_hover = -1;
 static int icon_pressed = -1;
@@ -45,8 +45,14 @@ static float Radar_panel_h(void)
 
 static SDL_FRect Icon_rect(int i)
 {
-    float x = (i == ICON_QUIT) ? LAYOUT_MARGIN
-                               : (float)top_width - LAYOUT_MARGIN - BAR_H;
+    float x;
+
+    if (i == ICON_QUIT)
+        x = LAYOUT_MARGIN;
+    else if (i == ICON_HELP)
+        x = (float)top_width - LAYOUT_MARGIN - 2 * BAR_H - LAYOUT_GAP;
+    else
+        x = (float)top_width - LAYOUT_MARGIN - BAR_H;
 
     return (SDL_FRect){ x, LAYOUT_MARGIN, BAR_H, BAR_H };
 }
@@ -125,6 +131,15 @@ static void Paint_icon(int i, SDL_FRect r)
         Line(x1, y0, x1 - l, y0); Line(x1, y0, x1, y0 + l);
         Line(x0, y1, x0 + l, y1); Line(x0, y1, x0, y1 - l);
         Line(x1, y1, x1 - l, y1); Line(x1, y1, x1, y1 - l);
+        break;
+    }
+    case ICON_HELP: {
+        /* question mark */
+        static const char q[] = "?";
+        SDL_Color c = { 255, 255, 255, (Uint8)(a * 255) };
+
+        SDL3_Draw_Text_Len_Color(q, 1, r.x + (r.w - SDL3_Text_Width(q)) / 2,
+                                 r.y + (r.h - 12.0f) / 2, c);
         break;
     }
     case ICON_QUIT:
@@ -207,6 +222,9 @@ bool SDL3_Modern_Handle_Mouse_Up(int x, int y)
         return true;
 
     switch (pressed) {
+    case ICON_HELP:
+        SDL3_KeyHelp_Toggle();
+        break;
     case ICON_FULLSCREEN:
         Toggle_fullscreen();
         break;

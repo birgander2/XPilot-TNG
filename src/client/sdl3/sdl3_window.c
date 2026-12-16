@@ -195,7 +195,7 @@ void Paint_frame(void)
     else if (show_sidebar)
         SDL3_Render_Sidebar();
 
-    /* 8b. Net display (lag, kB/s, fps, loss) bottom right */
+    /* 8b. Net display (lag, fps, loss) top right */
     SDL_SetRenderClipRect(tng_renderer, NULL);
     SDL3_Paint_net_display();
 
