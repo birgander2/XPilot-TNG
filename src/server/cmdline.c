@@ -351,7 +351,9 @@ static option_desc opts[] = {
 	valString,
 	tuner_dummy,
 	"Which AI the smart robots (maxSmartRobots) use. Affects robots\n"
-	"that join afterwards.\n"
+	"that join afterwards. Either one of the types below or a mix of\n"
+	"them with their shares, e.g. \"fight:3,ball:2\": with 5 smart\n"
+	"robots 3 fightbots and 2 ball bots, with 10 twice as many.\n"
 	"  auto    the best AI for the map: ball on team maps with treasures\n"
 	"          of at least two teams, race on race maps, fight\n"
 	"          everywhere else.\n"
@@ -361,18 +363,6 @@ static option_desc opts[] = {
 	"  race    the planning race bot on race maps (timing mode with\n"
 	"          checkpoints), the learning smartbot elsewhere.\n"
 	"  fight   the dogfight bot for deathmatch maps, on any map.\n",
-	OPT_ORIGIN_ANY | OPT_VISIBLE
-    },
-    {
-	"fightRobotLevel",
-	"fightLevel",
-	"75",
-	&options.fightRobotLevel,
-	valInt,
-	tuner_dummy,
-	"Skill level of the fightbots (smartBotType fight, 1-100).\n"
-	"Sets reaction delay, turn rate, aiming and steering errors and\n"
-	"aggression.\n",
 	OPT_ORIGIN_ANY | OPT_VISIBLE
     },
     {

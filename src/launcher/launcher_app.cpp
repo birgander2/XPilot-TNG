@@ -917,6 +917,41 @@ static const NamedChoice kSmartBotTypes[] = {
     {"fight", "Fightbot", "Dogfight bot for deathmatch maps, sees only what a human sees"},
 };
 
+// smartBotType is one type or a mix with the shares of the types ("fight:3,ball:2"), see
+// Robot_smart_mix() in the server. A type without a share counts 1.
+struct SmartBotGroup {
+    std::string type;
+    int share = 1;
+};
+
+static std::vector<SmartBotGroup> ParseSmartMix(const std::string& value) {
+    std::vector<SmartBotGroup> mix;
+    size_t pos = 0;
+    while (pos < value.size()) {
+        size_t end = value.find(',', pos);
+        if (end == std::string::npos) end = value.size();
+        const std::string tok = value.substr(pos, end - pos);
+        pos = end + 1;
+        char type[16] = "";
+        SmartBotGroup g;
+        if (std::sscanf(tok.c_str(), " %15[^: ] : %d", type, &g.share) < 1) continue;
+        g.type = type;
+        for (char& c : g.type) c = char(std::tolower(static_cast<unsigned char>(c)));
+        mix.push_back(g);
+    }
+    return mix;
+}
+
+// Display name of a smartbot type, plural. "auto" depends on the map: race bot on race maps, ball bot
+// on team maps with treasures (not known here), else the smartbot -- see Robot_smart_driver_for().
+static std::string SmartBotName(const std::string& type, const ServerEntry& e) {
+    if (type == "fight") return "Fightbots";
+    if (type == "ball") return "Ballbots";
+    if (type == "race" || (type == "auto" && e.timing)) return e.timing ? "Racebots" : "Smartbots";
+    if (type == "auto" && e.teambases > 0) return "Ball/Smartbots";
+    return "Smartbots";   // "smart", "auto" elsewhere, or types this launcher does not know
+}
+
 static std::string OptLabel(const char* label, const char* key, bool modified) {
     return std::string(label) + (modified ? "  *" : "") + "##" + key;
 }
@@ -991,6 +1026,89 @@ bool LauncherApp::OptFloat(const char* label, const char* key, float lo, float h
     ModifiedMenu(key);
     if (tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
     return changed;
+}
+
+// Number of smartbots and up to three types. With one type the count is maxSmartRobots; with more,
+// the counts are the shares written to smartBotType and maxSmartRobots becomes their sum.
+void LauncherApp::RenderSmartBotMix() {
+    if (!options_mgr_.Known("maxSmartRobots") || !options_mgr_.Known("smartBotType")) return;
+    const int total = std::max(options_mgr_.GetInt("maxSmartRobots"), 0);
+    std::vector<SmartBotGroup> rows = ParseSmartMix(options_mgr_.Get("smartBotType"));
+    if (rows.empty()) rows.push_back({"auto", 1});
+    if (rows.size() == 1) rows[0].share = total;
+    int shares = 0;
+    for (const auto& g : rows) shares += std::max(g.share, 0);
+    constexpr size_t kRows = 3;
+    rows.resize(std::max(rows.size(), kRows), SmartBotGroup{"", 0});
+
+    const bool modified = options_mgr_.IsModified("maxSmartRobots") || options_mgr_.IsModified("smartBotType");
+    bool changed = false;
+    float combo_x = 0;
+    ImGui::PushID("smartmix");
+    for (size_t r = 0; r < kRows; r++) {
+        SmartBotGroup& g = rows[r];
+        ImGui::PushID(int(r));
+        ImGui::BeginDisabled(g.type.empty());
+        ImGui::SetNextItemWidth(260);
+        const char* fmt = g.type.empty() ? "" : rows[1].type.empty() && rows[2].type.empty() ? "%d" : "share %d";
+        const std::string label = r == 0 ? OptLabel("Smartbots", "maxSmartRobots", modified)
+                                  : r == 1 ? "2nd type##share" : "3rd type##share";
+        changed |= ImGui::SliderInt(label.c_str(), &g.share, 0, 16, fmt);
+        ImGui::EndDisabled();
+        if (r == 0) {
+            if (modified && ImGui::BeginPopupContextItem("ctx_smartmix")) {
+                if (ImGui::MenuItem("Reset to map default")) {
+                    options_mgr_.Reset("maxSmartRobots");
+                    options_mgr_.Reset("smartBotType");
+                }
+                ImGui::EndPopup();
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Learning AI robots. With more than one type the numbers are their shares");
+            ImGui::SameLine(0, 16);
+            combo_x = ImGui::GetCursorPosX();
+        } else {
+            ImGui::SameLine(combo_x);
+        }
+        std::string preview = g.type.empty() ? "-" : g.type;   // unknown types are shown as they are
+        for (const auto& c : kSmartBotTypes)
+            if (g.type == c.value) preview = c.label;
+        ImGui::SetNextItemWidth(150);
+        if (ImGui::BeginCombo("##type", preview.c_str())) {
+            if (r > 0 && ImGui::Selectable("-", g.type.empty())) {
+                g.type.clear();
+                changed = true;
+            }
+            for (const auto& c : kSmartBotTypes) {
+                if (ImGui::Selectable(c.label, g.type == c.value)) {
+                    if (g.type.empty()) g.share = 1;
+                    g.type = c.value;
+                    changed = true;
+                }
+                if (c.tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", c.tip);
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+    if (rows[1].type.size() + rows[2].type.size() > 0 && shares != total && !changed)
+        ImGui::TextDisabled("Shares of %d smartbots", total);
+
+    if (changed) {
+        std::vector<SmartBotGroup> used;
+        for (const auto& g : rows)
+            if (!g.type.empty()) used.push_back(g);
+        std::string value;
+        int sum = 0;
+        for (const auto& g : used) {
+            if (!value.empty()) value += ',';
+            value += used.size() == 1 ? g.type : g.type + ":" + std::to_string(g.share);
+            sum += g.share;
+        }
+        options_mgr_.Set("smartBotType", value);
+        options_mgr_.SetInt("maxSmartRobots", sum);
+    }
 }
 
 void LauncherApp::RenderIdentityRow() {
@@ -1117,12 +1235,8 @@ void LauncherApp::RenderAdvanced(bool server_mode) {
                 ImGui::Spacing();
                 ImGui::PushItemWidth(260);
                 OptInt("Bots", "maxRobots", 0, 16);
-                OptInt("Smartbots", "maxSmartRobots", 0, 16);
-                ImGui::SameLine(0, 16);
-                ImGui::SetNextItemWidth(150);
-                OptNamed("Type", "smartBotType", kSmartBotTypes, IM_ARRAYSIZE(kSmartBotTypes));
-                OptInt("Smartbot level", "smartRobotLevel", 1, 100, "Skill of the learning bots (1-100)");
-                OptInt("Fightbot level", "fightRobotLevel", 1, 100, "Skill of the fightbots (1-100)");
+                RenderSmartBotMix();
+                OptInt("Smartbot level", "smartRobotLevel", 1, 100, "Skill of all smartbots (1-100)");
                 OptInt("Bot team", "robotTeam", 0, 9);
                 ImGui::PopItemWidth();
                 OptBool("All bots in one team", "restrictRobots");
@@ -1779,7 +1893,7 @@ static void RenderBotRows(const std::map<std::string, std::string>& opts, const 
     auto yes = [&](const char* k) { return get(k) == "yes"; };
 
     const int robots = num("maxRobots"), smart = num("maxSmartRobots");
-    const std::string smart_lvl = get("smartRobotLevel"), fight_lvl = get("fightRobotLevel");
+    const std::string smart_lvl = get("smartRobotLevel");
     if (running) {
         if (running->empty()) row("Bots", robots + smart > 0 ? "none playing now" : "none");
         static const char* const kOrder[] = {"classic", "smart", "fight", "ball", "race"};
@@ -1787,8 +1901,7 @@ static void RenderBotRows(const std::map<std::string, std::string>& opts, const 
             if (type == "classic") { row("Classic bots", std::to_string(count)); return; }
             std::string name = type == "smart" ? "Smartbots"
                                : std::string(1, char(std::toupper(type[0]))) + type.substr(1) + "bots";
-            const std::string& level = type == "fight" ? fight_lvl : smart_lvl;
-            row(name.c_str(), std::to_string(count) + (level.empty() ? "" : "   level " + level));
+            row(name.c_str(), std::to_string(count) + (smart_lvl.empty() ? "" : "   level " + smart_lvl));
         };
         for (const char* t : kOrder)
             if (auto it = running->find(t); it != running->end()) show(t, it->second);
@@ -1799,22 +1912,22 @@ static void RenderBotRows(const std::map<std::string, std::string>& opts, const 
     }
     if (!running && robots > 0) row("Classic bots", std::to_string(robots));
     if (!running && smart > 0) {
-        // smartBotType "auto": race bot on race maps, ball bot on team maps with treasures (not
-        // known here), smartbot elsewhere -- see Robot_smart_driver() in the server (robot.c)
-        std::string type = get("smartBotType");
-        std::string name, level;
-        if (type == "fight") {
-            name = "Fightbots", level = fight_lvl;
-        } else if (type == "ball") {
-            name = "Ballbots", level = smart_lvl;
-        } else if (type == "race" || (type == "auto" && e.timing)) {
-            name = e.timing ? "Racebots" : "Smartbots", level = smart_lvl;
-        } else if (type == "auto" && e.teambases > 0) {
-            name = "Ball/Smartbots", level = smart_lvl;
-        } else {
-            name = "Smartbots", level = smart_lvl;   // "smart", "auto" elsewhere, or older servers
+        // the smartbots split over the types of the mix as the server does: each joins the type
+        // furthest below its share
+        std::vector<SmartBotGroup> mix = ParseSmartMix(get("smartBotType"));
+        std::erase_if(mix, [](const SmartBotGroup& g) { return g.share <= 0; });
+        if (mix.empty()) mix.push_back({"auto", 1});
+        std::vector<int> count(mix.size(), 0);
+        for (int n = 0; n < smart; n++) {
+            size_t best = 0;
+            for (size_t i = 1; i < mix.size(); i++)
+                if (double(count[i]) / mix[i].share < double(count[best]) / mix[best].share) best = i;
+            count[best]++;
         }
-        row(name.c_str(), std::to_string(smart) + (level.empty() ? "" : "   level " + level));
+        for (size_t i = 0; i < mix.size(); i++)
+            if (count[i] > 0)
+                row(SmartBotName(mix[i].type, e).c_str(),
+                    std::to_string(count[i]) + (smart_lvl.empty() ? "" : "   level " + smart_lvl));
     }
 
     std::vector<std::string> rules;

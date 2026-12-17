@@ -150,6 +150,7 @@ typedef struct robot_data {
     int		robots_ind;		/* index into Robots[] or SmartRobots[] */
     int		robot_types_ind;	/* index into robot_types[] */
     bool	is_smart;		/* spawned via smartRobots pool */
+    char	mix_type[16];		/* smartBotType group of a smart robot */
     void	*private_data;		/* robot type private data */
 } robot_data_t;
 
@@ -193,7 +194,7 @@ void Robot_prefill(void);
 void Robot_invite(player_t *robot, player_t *inviter);
 void Robot_game_event(player_t *pl, int event, player_t *other);
 const char *Robot_type_name(player_t *robot);
-const char *Robot_smart_driver(void);
+const char *Robot_smart_driver(void);	/* or the smartBotType mix */
 
 /* Names of the smart robot AIs, see smartBotType. */
 #define SMART_ROBOT_TYPE	"smart"

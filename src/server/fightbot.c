@@ -53,7 +53,7 @@
  *    to fall back) adapt with an evolution strategy rewarded by kills and
  *    deaths, in $XDG_DATA_HOME/xpilot-tng/fightbot/.
  *
- * The skill level (fightRobotLevel) sets turn rate, reaction delay, aim
+ * The skill level (smartRobotLevel) sets turn rate, reaction delay, aim
  * and steering errors, misjudged plans, overlooked shots and aggression.
  */
 
@@ -185,7 +185,7 @@ typedef struct {
 } fb_opp_t;
 
 typedef struct {
-    int		level;		/* 0: use options.fightRobotLevel */
+    int		level;		/* 0: use options.smartRobotLevel */
     bool	learn;
     int		mode;
     unsigned long mode_since;
@@ -425,7 +425,7 @@ static inline void Fb_wrap_pos(double *x, double *y)
 
 static int Fb_level(const fb_data_t *d)
 {
-    int lvl = d->level > 0 ? d->level : options.fightRobotLevel;
+    int lvl = d->level > 0 ? d->level : options.smartRobotLevel;
 
     LIMIT(lvl, 1, 100);
     return lvl;

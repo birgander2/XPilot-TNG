@@ -59,8 +59,7 @@ Smartbots can be enabled via command-line arguments or server defaults files (`d
 | `smartRobotLevel` | `-smartLevel` | `75` | Global skill and intelligence level (**1 to 100**). Controls aiming precision, pathfinding depth, turn rate, and several ball-handling skills (see [Skill Level Matrix](#skill-level-matrix-levels-1100)). |
 | `smartRobotsLaser` | `-smartRobotsLaser` / `-smartLaser` | `true` | When `false`, Smartbots will neither pick up nor use laser pulses. |
 | `robotsFillTo` | `false` | Humans replace bots: the game is filled up to `maxRobots + maxSmartRobots` players in all (4 bots wanted, two humans: two bots). See [TEAMPLAY.md](TEAMPLAY.md). The race maps *grandprix* and *zandvoort* turn it on with 4 race bots at level 50. |
-| `smartBotType` | `-smartType` | `auto` | Which AI the smart robots use: `auto` (the ball driver on team maps with treasures, the race driver on race maps, the fight driver everywhere else), `smart` (always the learning smartbot), `ball` (the ball driver on every map; without a ball game it only dogfights, see below), `race` (the race driver on race maps, the learning smartbot elsewhere) or `fight` (the dogfight driver on every map). Affects robots that join afterwards. The launcher offers the choice as a dropdown next to the number of smartbots. |
-| `fightRobotLevel` | `-fightLevel` | `75` | Skill level of the `fight` driver (**1 to 100**): reaction delay, turn rate, aiming and steering errors, overlooked shots and aggression (see [Fight Bots](#fight-bots-fight-driver)). |
+| `smartBotType` | `-smartType` | `auto` | Which AI the smart robots use: `auto` (the ball driver on team maps with treasures, the race driver on race maps, the fight driver everywhere else), `smart` (always the learning smartbot), `ball` (the ball driver on every map; without a ball game it only dogfights, see below), `race` (the race driver on race maps, the learning smartbot elsewhere) or `fight` (the dogfight driver on every map). Instead of one type it can also be a mix with the shares of the types, e.g. `fight:3,ball:2`: with `maxSmartRobots` 5 there are 3 fightbots and 2 ball bots, with 10 twice as many; each new smart robot joins the type furthest below its share. Affects robots that join afterwards. The launcher shows up to three types next to the number of smartbots (Advanced settings, Bots tab). |
 
 ### Example Startup Commands
 
@@ -444,7 +443,7 @@ The map analysis takes a fraction of a second. On *Grand Prix* at its normal spe
 
 ## Fight Bots (`fight` driver)
 
-The `fight` driver (`src/server/fightbot.c`) is a robot type made for deathmatch and dogfight maps such as *New Dark Hell* (`ndh`) or *The Killing Field* (`killing`). Smart robots use it on every map without a team ball game and without a race when `smartBotType` is `auto` or `fightbot`. It hunts the enemies fast, goes into the dogfight aggressively, and only ever falls back for a moment to attack again. Names and the `S` marker are shared with the other smart robots; the skill level is its own option, `fightRobotLevel`.
+The `fight` driver (`src/server/fightbot.c`) is a robot type made for deathmatch and dogfight maps such as *New Dark Hell* (`ndh`) or *The Killing Field* (`killing`). Smart robots use it on every map without a team ball game and without a race when `smartBotType` is `auto` or `fightbot`. It hunts the enemies fast, goes into the dogfight aggressively, and only ever falls back for a moment to attack again. Names and the `S` marker are shared with the other smart robots; the skill level is `smartRobotLevel` like for the other smart robots.
 
 ### What it knows (fairness)
 
@@ -530,7 +529,7 @@ Six fightbots at normal speed use about 6 % of one desktop core on *The Killing 
 ### Chat commands
 
 - `/msg <bot> status`: level, what it is doing and against whom (war), fuel, kills and deaths, current genes, lives learned.
-- `/msg <bot> level N`: individual skill level (0 = global `fightRobotLevel`).
+- `/msg <bot> level N`: individual skill level (0 = global `smartRobotLevel`).
 - `/msg <bot> learn on|off`: keep or stop learning.
 - `/msg <bot> forget`: drop what was learned about this map.
 

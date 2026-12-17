@@ -1,7 +1,11 @@
 # What's new
 
 ## 5.1.2 ()
-- Server / Client: Spectator mode, watch games live
+
+- Lauchner: Allow mixing of different smartbot types
+- Server / Client: Spectator mode - watch games live
+- Client: Alternative modern panel layout
+- Smartbot: Retared the fightbots a bit (no attack via radar anymore...)
 
 
 ## 5.1.1 (2026-12-12)

@@ -198,12 +198,9 @@ static const char *Rr_bot_sig(void)
 	return sig;
     snprintf(sig, sizeof(sig), "_bots%d", plain);
     if (smart > 0) {
-	const char *type = Robot_smart_driver();
-	int level = !strcmp(type, FIGHT_ROBOT_TYPE)
-		    ? options.fightRobotLevel : options.smartRobotLevel;
-
 	snprintf(sig + strlen(sig), sizeof(sig) - strlen(sig),
-		 "_smart%d_%s_lvl%d", smart, type, level);
+		 "_smart%d_%s_lvl%d", smart, Robot_smart_driver(),
+		 options.smartRobotLevel);
     }
     if (options.botsMatchHumans)
 	snprintf(sig + strlen(sig), sizeof(sig) - strlen(sig),

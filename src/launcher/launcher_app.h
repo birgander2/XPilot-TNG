@@ -85,6 +85,7 @@ private:
     bool OptFloat(const char* label, const char* key, float lo, float hi, const char* fmt,
                   bool logarithmic = false, const char* tip = nullptr);
     void ModifiedMenu(const char* key);
+    void RenderSmartBotMix();   // smartbot count and up to 3 types (smartBotType mix)
 
     // actions
     void GoTo(Screen s);

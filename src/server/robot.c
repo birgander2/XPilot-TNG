@@ -395,10 +395,9 @@ static const struct {
     { FIGHT_ROBOT_TYPE, FIGHT_ROBOT_TYPE,	NULL, NULL },
 };
 
-/* Driver for a new smart robot on the current map. */
-const char *Robot_smart_driver(void)
+/* Driver for a new smart robot of type 'want' on the current map. */
+static const char *Robot_smart_driver_for(const char *want)
 {
-    const char *want = options.smartBotType ? options.smartBotType : "auto";
     static char warned[32];
     int i, found = -1;
 
@@ -424,6 +423,120 @@ const char *Robot_smart_driver(void)
 	    return smart_bot_types[i].driver;
     }
     return SMART_ROBOT_TYPE;
+}
+
+/*
+ * smartBotType is one type or a mix of types with their shares of the
+ * smart robots, "fight:3,ball:2".  The same type twice adds up.
+ */
+#define SMART_MIX_MAX	8
+typedef struct {
+    char	type[16];
+    int		share;
+} smart_mix_t;
+
+static int Robot_smart_mix(smart_mix_t *mix)
+{
+    const char *s = options.smartBotType ? options.smartBotType : "";
+    int i, n = 0;
+
+    while (*s != '\0') {
+	const char *end = s + strcspn(s, ",");
+	char tok[64], type[16];
+	int share = 1;
+
+	snprintf(tok, sizeof(tok), "%.*s", (int)(end - s), s);
+	s = *end != '\0' ? end + 1 : end;
+	if (sscanf(tok, " %15[^: ] : %d", type, &share) < 1 || share <= 0)
+	    continue;
+	for (i = 0; i < n && strcasecmp(mix[i].type, type); i++)
+	    ;
+	if (i < n) {
+	    mix[i].share += share;
+	    continue;
+	}
+	if (n >= SMART_MIX_MAX)
+	    break;
+	strlcpy(mix[n].type, type, sizeof(mix[n].type));
+	mix[n].share = share;
+	n++;
+    }
+    if (n == 0) {
+	strlcpy(mix[0].type, "auto", sizeof(mix[0].type));
+	mix[0].share = 1;
+	n = 1;
+    }
+    return n;
+}
+
+/* Driver for a new smart robot, or with a mix of types the mix itself. */
+const char *Robot_smart_driver(void)
+{
+    smart_mix_t mix[SMART_MIX_MAX];
+
+    if (Robot_smart_mix(mix) > 1)
+	return options.smartBotType;
+    return Robot_smart_driver_for(mix[0].type);
+}
+
+/* Number of smart robots of a smartBotType group. */
+static int Robot_smart_count(const char *type)
+{
+    int i, n = 0;
+
+    for (i = 0; i < NumPlayers; i++) {
+	player_t *pl = Player_by_index(i);
+
+	if (Player_is_smartbot(pl)
+	    && !strcasecmp(pl->robot_data_ptr->mix_type, type))
+	    n++;
+    }
+    return n;
+}
+
+/* The group a new smart robot joins: the one furthest below its share. */
+static const char *Robot_smart_group_join(void)
+{
+    static smart_mix_t mix[SMART_MIX_MAX];
+    int i, best = 0, n = Robot_smart_mix(mix);
+    double r, best_r = 0;
+
+    for (i = 0; i < n; i++) {
+	r = (double)Robot_smart_count(mix[i].type) / mix[i].share;
+	if (i == 0 || r < best_r)
+	    best = i, best_r = r;
+    }
+    return mix[best].type;
+}
+
+/*
+ * The group a smart robot leaves: robots of a type no longer in the mix
+ * first, else the group furthest above its share.  NULL: no smart robots.
+ */
+static const char *Robot_smart_group_leave(void)
+{
+    static smart_mix_t mix[SMART_MIX_MAX];
+    int i, j, cnt, best = -1, n = Robot_smart_mix(mix);
+    double r, best_r = 0;
+
+    for (i = 0; i < NumPlayers; i++) {
+	player_t *pl = Player_by_index(i);
+
+	if (!Player_is_smartbot(pl))
+	    continue;
+	for (j = 0; j < n && strcasecmp(mix[j].type, pl->robot_data_ptr->mix_type); j++)
+	    ;
+	if (j == n)
+	    return pl->robot_data_ptr->mix_type;
+    }
+    for (i = 0; i < n; i++) {
+	if ((cnt = Robot_smart_count(mix[i].type)) <= 0)
+	    continue;
+	r = (double)cnt / mix[i].share;
+	if (best < 0 || r > best_r)
+	    best = i, best_r = r;
+    }
+    return best < 0 ? NULL : mix[best].type;
 }
 
 static robot_t SmartRobotsBuiltin[] = {
@@ -955,6 +1068,7 @@ static void Robot_create(bool want_smart)
     }
     new_data->private_data = NULL;
     new_data->is_smart = want_smart;
+    new_data->mix_type[0] = '\0';
 
     /*
      * Smart robots first try the names reserved for their AI, then the
@@ -963,7 +1077,9 @@ static void Robot_create(bool want_smart)
      */
     num = -1;
     if (want_smart) {
-	smart_driver = Robot_smart_driver();
+	strlcpy(new_data->mix_type, Robot_smart_group_join(),
+		sizeof(new_data->mix_type));
+	smart_driver = Robot_smart_driver_for(new_data->mix_type);
 	if (strcasecmp(smart_driver, SMART_ROBOT_TYPE)) {
 	    num = Robot_pick_free(TypedRobots, MAX_TYPED_ROBOTS, smart_driver);
 	    if (num >= 0)
@@ -1121,6 +1237,7 @@ void Robot_delete_type(bool want_smart, bool kicked)
     int i;
     player_t *low_pl = NULL;
     double low_score = (double)LONG_MAX;
+    const char *group = want_smart ? Robot_smart_group_leave() : NULL;
 
     for (i = 0; i < NumPlayers; i++) {
 	player_t *pl_i = Player_by_index(i);
@@ -1128,6 +1245,8 @@ void Robot_delete_type(bool want_smart, bool kicked)
 	if (!Player_is_robot(pl_i))
 	    continue;
 	if (pl_i->robot_data_ptr->is_smart != want_smart)
+	    continue;
+	if (group != NULL && strcasecmp(pl_i->robot_data_ptr->mix_type, group))
 	    continue;
 
 	if (Get_Score(pl_i) < low_score) {
