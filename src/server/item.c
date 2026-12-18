@@ -1125,7 +1125,7 @@ void Fire_general_ecm(int id, int team, clpos_t pos)
 		p->item[ITEM_LASER]
 		    -= (int)(range * p->item[ITEM_LASER] + 0.5);
 
-	    if (!Player_is_robot(p) || !options.ecmsReprogramRobots || !pl) {
+	    if (!Robot_wages_war(p) || !options.ecmsReprogramRobots || !pl) {
 		/* player is blinded by light flashes. */
 		double duration
 		    = (damage * pow(0.75, (double)p->item[ITEM_SENSOR]));

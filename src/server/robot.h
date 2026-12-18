@@ -73,6 +73,8 @@
  *       This function takes an extra killer argument, which is
  *       the player id of the player the robot has declared war against.
  *       If this id equals NO_ID then the routine should reset the war state.
+ *       Optional: a type that leaves 6) and 7) NULL never goes to war,
+ *       and ECMs blind its robots instead of reprogramming them.
  *
  *    7) The war_on_player function returns the id of the player
  *       who the robot is in a state of war with.
@@ -214,6 +216,7 @@ bool Robot_race_map(void);
 void Robot_war(player_t *robot, player_t *killer);
 void Robot_reset_war(player_t *robot);
 int Robot_war_on_player(player_t *robot);
+bool Robot_wages_war(player_t *robot);
 void Robot_go_home(player_t *robot);
 void Robot_program(player_t *robot, int victim_id, const player_t *programmer);
 void Robot_message(player_t *robot, const char *message);

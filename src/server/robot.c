@@ -1334,7 +1334,8 @@ static void Robot_set_war(player_t *pl, int victim_id)
 {
     robot_type_t *rob_type = &robot_types[pl->robot_data_ptr->robot_types_ind];
 
-    (*rob_type->robot_set_war)(pl, victim_id);
+    if (rob_type->robot_set_war != NULL)
+	(*rob_type->robot_set_war)(pl, victim_id);
 }
 
 
@@ -1372,7 +1373,56 @@ int Robot_war_on_player(player_t *pl)
 {
     robot_type_t *rob_type = &robot_types[pl->robot_data_ptr->robot_types_ind];
 
+    if (rob_type->robot_war_on_player == NULL)
+	return NO_ID;
     return (*rob_type->robot_war_on_player)(pl);
+}
+
+
+/*
+ * Does this robot's type go to war at all (and can be ECM reprogrammed)?
+ */
+bool Robot_wages_war(player_t *pl)
+{
+    robot_type_t *rob_type;
+
+    if (pl == NULL || !Player_is_robot(pl) || pl->robot_data_ptr == NULL)
+	return false;
+    rob_type = &robot_types[pl->robot_data_ptr->robot_types_ind];
+    return rob_type->robot_set_war != NULL;
+}
+
+
+/*
+ * Chance that robot pl, killed by kp, declares war on him.  It grows with
+ * kp's lead over pl, measured against the spread of scores in the game
+ * (tanks, paused and waiting players left out): 50% at equal scores, less
+ * but still possible when kp is behind.  The leader always gets war, the
+ * player with the fewest points never; all scores equal: 50%.
+ */
+static double Robot_war_chance(player_t *pl, player_t *kp)
+{
+    double lo = MIN(Get_Score(kp), Get_Score(pl));
+    double hi = MAX(Get_Score(kp), Get_Score(pl)), s;
+    int i;
+
+    for (i = 0; i < NumPlayers; i++) {
+	player_t *pl_i = Player_by_index(i);
+
+	if (Player_is_tank(pl_i) || Player_is_paused(pl_i)
+	    || Player_is_waiting(pl_i))
+	    continue;
+	s = Get_Score(pl_i);
+	lo = MIN(lo, s);
+	hi = MAX(hi, s);
+    }
+    if (hi <= lo)
+	return 0.5;
+    if (Get_Score(kp) >= hi)
+	return 1.0;
+    if (Get_Score(kp) <= lo)
+	return 0.0;
+    return 0.5 + 0.5 * (Get_Score(kp) - Get_Score(pl)) / (hi - lo);
 }
 
 
@@ -1392,8 +1442,8 @@ void Robot_war(player_t *pl, player_t *kp)
 	Robot_set_war(kp, NO_ID);
     }
 
-    if (Player_is_robot(pl)
-	&& rfrac() * 100.0 < Get_Score(kp) - Get_Score(pl)
+    if (Robot_wages_war(pl)
+	&& rfrac() < Robot_war_chance(pl, kp)
 	&& !Players_are_teammates(pl, kp)
 	&& !Players_are_allies(pl, kp)) {
 

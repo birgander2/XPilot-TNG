@@ -2376,21 +2376,6 @@ static void Robot_race_play(player_t *pl)
     Rb_fire(pl, d, level);
 }
 
-static void Robot_race_set_war(player_t *pl, int victim_id)
-{
-    rb_data_t *d = Rb_data(pl);
-
-    /* an enemy who killed us is a threat when we meet him again */
-    if (victim_id >= 0 && victim_id < NUM_IDS)
-	d->threat_time[victim_id] = RbTick;
-}
-
-static int Robot_race_war_on_player(player_t *pl)
-{
-    (void)pl;
-    return NO_ID;
-}
-
 /* /msg <bot> status | level N | learn on|off | forget */
 static void Robot_race_message(player_t *pl, const char *message)
 {
@@ -2446,9 +2431,12 @@ static void Robot_race_invite(player_t *pl, player_t *inviter)
 
 static void Robot_race_game_event(player_t *pl, int event, player_t *other)
 {
-    (void)pl;
-    (void)event;
-    (void)other;
+    rb_data_t *d = Rb_data(pl);
+
+    /* an enemy who killed us is a threat when we meet him again */
+    if (event == ROBOT_KILLED_BY && other != NULL
+	&& other->id >= 0 && other->id < NUM_IDS)
+	d->threat_time[other->id] = RbTick;
 }
 
 static robot_type_t robot_race_type = {
@@ -2457,8 +2445,8 @@ static robot_type_t robot_race_type = {
     Robot_race_create,
     Robot_race_go_home,
     Robot_race_play,
-    Robot_race_set_war,
-    Robot_race_war_on_player,
+    NULL,			/* never goes to war, ECMs blind it */
+    NULL,
     Robot_race_message,
     Robot_race_destroy,
     Robot_race_invite,

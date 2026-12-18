@@ -3911,18 +3911,6 @@ static void Robot_ball_play(player_t *pl)
     Bb_fire(pl, d, level);
 }
 
-static void Robot_ball_set_war(player_t *pl, int victim_id)
-{
-    (void)pl;
-    (void)victim_id;
-}
-
-static int Robot_ball_war_on_player(player_t *pl)
-{
-    (void)pl;
-    return NO_ID;
-}
-
 /* /msg <bot> status: role and level; /msg <bot> level N */
 static void Robot_ball_message(player_t *pl, const char *message)
 {
@@ -3976,8 +3964,8 @@ static robot_type_t robot_ball_type = {
     Robot_ball_create,
     Robot_ball_go_home,
     Robot_ball_play,
-    Robot_ball_set_war,
-    Robot_ball_war_on_player,
+    NULL,			/* never goes to war, ECMs blind it */
+    NULL,
     Robot_ball_message,
     Robot_ball_destroy,
     Robot_ball_invite,
