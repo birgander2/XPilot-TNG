@@ -162,6 +162,10 @@ typedef struct robot_smart_data {
     /* Team play */
     int			role;			/* enum SmartRole */
     int			escort_id;		/* Player to cover as ROLE_ESCORT */
+
+    /* War (Robot_smart_set_war): hunt the war target, search him out of sight */
+    clpos_t		war_seen_pos;		/* Where he was last seen */
+    int			war_search;		/* 0: look there, 1: his home base, 2: patrol */
 } robot_smart_data_t;
 
 /*
@@ -4211,8 +4215,13 @@ static void Robot_smart_set_war(player_t *pl, int victim_id)
     if (victim_id == NO_ID)
 	CLR_BIT(my_data->robot_lock, LOCK_PLAYER);
     else {
+	player_t *victim = Player_by_id(victim_id);
+
 	my_data->robot_lock_id = victim_id;
 	SET_BIT(my_data->robot_lock, LOCK_PLAYER);
+	/* he just killed us (or was named by an ECM): we know where he is */
+	my_data->war_seen_pos = victim != NULL ? victim->pos : pl->pos;
+	my_data->war_search = victim != NULL ? 0 : 2;
     }
 }
 
@@ -4299,6 +4308,82 @@ static void Robot_smart_invite(player_t *pl, player_t *inviter)
     Accept_alliance(pl, inviter);
 }
 
+/* The player this robot is at war with, if he is still no teammate or ally. */
+static player_t *Smart_war_target(player_t *pl)
+{
+    robot_smart_data_t *my_data = Robot_smart_get_data(pl);
+    player_t *w;
+
+    if (!BIT(my_data->robot_lock, LOCK_PLAYER))
+	return NULL;
+    w = Player_by_id(my_data->robot_lock_id);
+    if (w == NULL || w == pl || Team_immune(pl->id, w->id))
+	return NULL;
+    return w;
+}
+
+/*
+ * Close in on an enemy across the map, then orbit him at pref_dist,
+ * strafing (the side depends on the ship id).
+ */
+static void Smart_attack_move(player_t *pl, player_t *enemy, double enemy_dist,
+			      bool los, double pref_dist, double hunt_speed,
+			      double orbit_speed, vector_t repulse_vec, int *aim_dir)
+{
+    if (enemy_dist > pref_dist * 1.20 || !los) {
+	/* Hunt enemy across the map */
+	clpos_t wp = Smart_find_next_waypoint(pl, enemy->pos);
+	Smart_fly_towards(pl, wp, hunt_speed, repulse_vec, aim_dir);
+    } else {
+	/* High-speed Orbit / Strafe at preferred combat distance */
+	double rx = WRAP_DX(CLICK_TO_PIXEL(pl->pos.cx - enemy->pos.cx));
+	double ry = WRAP_DY(CLICK_TO_PIXEL(pl->pos.cy - enemy->pos.cy));
+	double rlen = MAX(LENGTH(rx, ry), 1.0);
+	double ux = rx / rlen;
+	double uy = ry / rlen;
+	double strafe_sign = ((pl->id & 1) == 0) ? 1.0 : -1.0;
+	double radial_err = pref_dist - rlen;
+	clpos_t orbit_target;
+
+	orbit_target.cx = pl->pos.cx + PIXEL_TO_CLICK(ux * radial_err + (-uy * strafe_sign * 5.0 * BLOCK_SZ));
+	orbit_target.cy = pl->pos.cy + PIXEL_TO_CLICK(uy * radial_err + ( ux * strafe_sign * 5.0 * BLOCK_SZ));
+	orbit_target = World_wrap_clpos(orbit_target);
+
+	Smart_fly_towards(pl, orbit_target, orbit_speed, repulse_vec, aim_dir);
+    }
+}
+
+/*
+ * Search the war target out of sight: where he was last seen, then at his
+ * home base (where he comes back after a death), then patrol the map.
+ */
+static void Smart_war_search(player_t *pl, player_t *war, vector_t repulse_vec,
+			     int *aim_dir)
+{
+    robot_smart_data_t *my_data = Robot_smart_get_data(pl);
+    clpos_t goal, wp;
+
+    if (my_data->war_search == 1 && war->home_base == NULL)
+	my_data->war_search = 2;
+    if (my_data->war_search == 0)
+	goal = my_data->war_seen_pos;
+    else if (my_data->war_search == 1)
+	goal = war->home_base->pos;
+    else {
+	if (--my_data->patrol_timer <= 0
+	    || Wrap_length(my_data->patrol_pos.cx - pl->pos.cx,
+			   my_data->patrol_pos.cy - pl->pos.cy) < 6.0 * BLOCK_CLICKS)
+	    Smart_pick_new_patrol_target(pl);
+	goal = my_data->patrol_pos;
+    }
+    if (my_data->war_search < 2
+	&& Wrap_length(goal.cx - pl->pos.cx, goal.cy - pl->pos.cy) < 6.0 * BLOCK_CLICKS)
+	my_data->war_search++;	/* not here: look further next tick */
+
+    wp = Smart_find_next_waypoint(pl, goal);
+    Smart_fly_towards(pl, wp, 22.0, repulse_vec, aim_dir);
+}
+
 static void Robot_smart_play(player_t *pl)
 {
     robot_smart_data_t *my_data = Robot_smart_get_data(pl);
@@ -4309,6 +4394,9 @@ static void Robot_smart_play(player_t *pl)
     player_t *best_enemy = NULL;
     double best_enemy_dist = 1e19;
     bool best_enemy_los = false;
+    player_t *war = Smart_war_target(pl);
+    bool war_seen = false, war_los = false;
+    double war_dist = 0.0;
     int aim_dir = pl->dir;
     bool has_aim_dir = false;
     int i, rl_state;
@@ -4417,8 +4505,15 @@ static void Robot_smart_play(player_t *pl)
 	    priority_dist *= 0.45;
 	if (our_ball_thief && my_data->role == ROLE_HUNTER)
 	    priority_dist *= 0.2;
-	if (BIT(my_data->robot_lock, LOCK_PLAYER) && ship->id == my_data->robot_lock_id)
-	    priority_dist *= 0.60;
+	if (ship == war) {
+	    /* At war he comes first; others only when much closer */
+	    priority_dist *= 0.25;
+	    war_seen = true;
+	    war_los = los;
+	    war_dist = d;
+	    my_data->war_seen_pos = ship->pos;
+	    my_data->war_search = 0;
+	}
 
 	if (priority_dist < best_enemy_dist) {
 	    best_enemy_dist = d;
@@ -4515,6 +4610,27 @@ static void Robot_smart_play(player_t *pl)
 	}
     }
 
+    /*
+     * At war: attack the war target aggressively when in sight, else search
+     * him, picking up items on the way.  Others met meanwhile get shot at
+     * (Smart_engage_enemy above).  Evading and team roles wait.
+     */
+    if (war != NULL) {
+	if (war_seen) {
+	    Smart_attack_move(pl, war, war_dist, war_los,
+			      my_data->genes.preferred_combat_dist * BLOCK_SZ * 0.5,
+			      24.0, 20.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+	    return;
+	}
+	if (best_item_i >= 0) {
+	    clpos_t wp = Smart_find_next_waypoint(pl, Obj[best_item_i]->pos);
+	    Smart_fly_towards(pl, wp, 18.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+	    return;
+	}
+	Smart_war_search(pl, war, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+	return;
+    }
+
     /* Evade tactic: break contact and run away from the closest enemy */
     if (my_data->current_tactic == TACTIC_EVADE_SURVIVE && best_enemy != NULL) {
 	double ax = WRAP_DX(CLICK_TO_PIXEL(pl->pos.cx - best_enemy->pos.cx));
@@ -4559,30 +4675,9 @@ static void Robot_smart_play(player_t *pl)
 		|| my_data->role == ROLE_DEFENDER))
 	    pref_dist = 3.0 * BLOCK_SZ;
 
-	if (best_enemy_dist > pref_dist * 1.20
-	    || !best_enemy_los) {
-	    /* Hunt enemy across the map */
-	    clpos_t wp = Smart_find_next_waypoint(pl, best_enemy->pos);
-	    Smart_fly_towards(pl, wp, 20.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
-	    return;
-	} else {
-	    /* High-speed Orbit / Strafe at preferred combat distance */
-	    double rx = WRAP_DX(CLICK_TO_PIXEL(pl->pos.cx - best_enemy->pos.cx));
-	    double ry = WRAP_DY(CLICK_TO_PIXEL(pl->pos.cy - best_enemy->pos.cy));
-	    double rlen = MAX(LENGTH(rx, ry), 1.0);
-	    double ux = rx / rlen;
-	    double uy = ry / rlen;
-	    double strafe_sign = ((pl->id & 1) == 0) ? 1.0 : -1.0;
-	    double radial_err = pref_dist - rlen;
-	    clpos_t orbit_target;
-
-	    orbit_target.cx = pl->pos.cx + PIXEL_TO_CLICK(ux * radial_err + (-uy * strafe_sign * 5.0 * BLOCK_SZ));
-	    orbit_target.cy = pl->pos.cy + PIXEL_TO_CLICK(uy * radial_err + ( ux * strafe_sign * 5.0 * BLOCK_SZ));
-	    orbit_target = World_wrap_clpos(orbit_target);
-
-	    Smart_fly_towards(pl, orbit_target, 16.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
-	    return;
-	}
+	Smart_attack_move(pl, best_enemy, best_enemy_dist, best_enemy_los, pref_dist,
+			  20.0, 16.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+	return;
     }
 
     /* Fallback: CTF or Active Map Roaming Patrol */
