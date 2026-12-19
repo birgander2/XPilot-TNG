@@ -39,7 +39,8 @@ char    *realTexturePath = NULL; /* Real texture lookup path */
 int Picture_init (xp_picture_t *picture, const char *filename, int count)
 {
     picture->count = count;
-    picture->data = XMALLOC(RGB_COLOR *, ABS(count));
+    /* Zeroed, so callers can free a partly loaded picture on error. */
+    picture->data = XCALLOC(RGB_COLOR *, ABS(count));
     if (!picture->data) {
 	error("Not enough memory.");
 	return -1;
