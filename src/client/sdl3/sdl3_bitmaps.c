@@ -11,6 +11,7 @@ typedef struct {
     bool          scalable;
     bool          is_opaque;
     bool          loaded;
+    bool          failed;     /* load failed once: draw without texture */
     xp_picture_t  picture;
     SDL_Texture **textures;
 } tng_pixmap_t;
@@ -183,6 +184,7 @@ int Bitmap_add(const char *filename, int count, bool scalable)
     tng_pixmaps[idx].scalable = scalable;
     tng_pixmaps[idx].is_opaque = true; /* Map wall textures are opaque */
     tng_pixmaps[idx].loaded = false;
+    tng_pixmaps[idx].failed = false;
     tng_pixmaps[idx].textures = NULL;
     num_tng_pixmaps++;
 
@@ -197,9 +199,19 @@ SDL_Texture *Bitmap_get_texture(int img, int frame, int *out_w, int *out_h)
 
     tng_pixmap_t *pm = &tng_pixmaps[img];
 
+    if (pm->failed)
+        return NULL;
     if (!pm->loaded) {
         if (Picture_init(&pm->picture, pm->filename, pm->count) != 0) {
-            /* Try with lowercase/fallback if error */
+            /* Report once (Picture_init did), then go without texture. */
+            if (pm->picture.data) {
+                for (int f = 0; f < ABS(pm->count); f++)
+                    free(pm->picture.data[f]);
+                free(pm->picture.data);
+            }
+            free(pm->picture.bbox);
+            memset(&pm->picture, 0, sizeof(pm->picture));
+            pm->failed = true;
             return NULL;
         }
         int count = ABS(pm->count);
