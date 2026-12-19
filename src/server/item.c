@@ -1133,10 +1133,8 @@ void Fire_general_ecm(int id, int team, clpos_t pos)
 		if (pl)
 		    Record_shove(p, pl, frame_loops + (long)duration);
 	    } else {
+		/* the target need not be in sight: the robot searches him */
 		if (BIT(pl->lock.tagged, LOCK_PLAYER)
-		    && (pl->lock.distance < pl->sensor_range
-			|| !BIT(world->rules->mode, LIMITED_VISIBILITY))
-		    && pl->visibility[GetInd(pl->lock.pl_id)].canSee
 		    && pl->lock.pl_id != p->id
 		    /*&& !TEAM_IMMUNE(ind, GetInd(pl->lock.pl_id))*/) {
 
