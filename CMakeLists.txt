@@ -57,11 +57,17 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         add_link_options(-fstack-protector-strong
                          -Wl,--dynamicbase,--nxcompat,--high-entropy-va)
     elseif(HARDENING)
-        add_compile_options(-fstack-protector-strong -fstack-clash-protection
-                            -fno-strict-overflow -fPIE
-                            $<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE>
-                            $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=3>)
-        add_link_options(-pie -Wl,-z,relro,-z,now)
+        # Portable across GCC/Clang on Linux and macOS
+        add_compile_options(-fstack-protector-strong -fno-strict-overflow -fPIE)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            # glibc/ELF-only: stack clash protection, FORTIFY_SOURCE, GNU ld -z flags
+            add_compile_options(-fstack-clash-protection
+                                $<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE>
+                                $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=3>)
+            add_link_options(-pie -Wl,-z,relro,-z,now)
+        endif()
+        # Apple ld has no -z relro/now; macOS links PIE with full RELRO by default,
+        # so no extra link flags are needed there.
     endif()
 endif()
 
