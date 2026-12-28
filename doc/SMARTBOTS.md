@@ -477,9 +477,9 @@ Most kills in a dogfight happen at 70 to 100 px, with shots that cannot be dodge
 
 ### Tactics
 
-- **Fight:** the target is the closest known enemy, attackers first. Fresh spawn shields are left alone for a moment; the fightbot keeps its own start shield until its first good shot.
+- **Fight:** the target is the closest known enemy, attackers first. He becomes the main opponent, and the bot stays on him until he is dead or out of contact for 10 seconds: another enemy must be less than 40 % as far away to take over (about 55 % when only he is shooting at the bot). Somebody else who comes closer than 450 px (and closer than the main opponent) and goes for the bot is fended off first, then it returns to the main opponent; if that takes longer than 7 seconds, he is the new one. Fresh spawn shields are left alone for a moment; the fightbot keeps its own start shield until its first good shot.
 - **Attack run:** high speed past the enemy offset to one side, a volley across the way as it passes (the shots carry the ship's speed and form a line the enemy must cross). It is an option within the fight: when the enemy looks away, the way is free and nobody shoots at the fightbot, it takes about one chance in five, more or less depending on how runs went against that opponent. It breaks off when the enemy turns on it and goes back to circling afterwards. Fights with attack runs alone are rare and only against opponents they clearly work against.
-- **Falling back:** under heavy fire, against several attackers or a much wider fan of shots, the fightbot gains room until it gets quieter (at most for the time of its fallback gene) and then attacks again.
+- **Falling back:** under heavy fire, against several attackers or a much wider fan of shots, the fightbot gains room until it gets quieter (at most for the time of its fallback gene) and then attacks the same opponent again.
 - **Refuel** when the fuel is low compared with what it started with and nobody is near (with an empty tank also when someone is); **fetch items** in view that the ship needs and can reach on a straight way, flying through them; one not reached within a few seconds is left alone for a while.
 - **Never idle:** with no enemy known it searches actively (where one was last seen, bases, fuel stations, open places). A fightbot that has not moved for three seconds without a fight in sight looks elsewhere; one that thrusts against a wall without moving turns to the most open way. Stuck for good (some maps put bases inside walls) or out of fuel with no station in reach, it self-destructs and starts over.
 - **Reprogrammed** by an ECM (`ecmsReprogramRobots`), or at war after a kill, it goes for that enemy only and searches him where he was last seen, then at bases and fuel stations.
@@ -508,6 +508,18 @@ Hard impacts (more than 20 px/tick straight into a wall) went down later from 5.
 
 The new style is safer, not stronger: in duels it is on a par with the old one, and against ball bots it dies about a quarter less often but also makes 15 % (*New Dark Hell*) to 35 % (*The Killing Field*) fewer kills.
 
+The constants were then tuned for games of two classic robots, two smartbots and two fightbots at level 100 on *The Killing Field*: about 5,700 short games with all constants varied at random, then a regression on kills minus deaths. What helped most was no bonus for the current target (the bot takes whoever is the best chance now; not kept, see below), a weaker preference for attackers, a shorter fighting distance and more weight on aiming. Fresh games of the same kind, before and after:
+
+| Per bot and minute | Kills | Deaths | Kill/death ratio | Kills minus deaths per game |
+| :--- | :---: | :---: | :---: | :---: |
+| *The Killing Field* | 6.1 → 7.9 | 2.9 → 3.8 | 2.1 → 2.1 | +19 % |
+| *New Dark Hell* | 4.4 → 5.2 | 2.6 → 3.0 | 1.7 → 1.7 | +17 % |
+| *Hive* | 8.6 → 10.2 | 3.6 → 3.9 | 2.4 → 2.6 | +27 % |
+
+The gain comes from crowds with weaker opponents; against the version before it is on a par.
+
+The main opponent came back after that, because always taking the best chance makes no real opponent: the bot changed its target about 12 times a minute on *The Killing Field*, now about 4 times. The kill/death ratio stays the same, kills minus deaths drop by a few percent compared with the table. Falling back earlier and attacking again (about twice a minute instead of once) does not change the ratio either.
+
 The table below was measured with the older version. Headless tournaments at five times the normal speed, level 100 against ball bots at level 100 (`smartRobotLevel`), 10–16 runs of about 10 minutes of game time each. Kill/death ratios:
 
 | Map | Duel fightbot vs. ball bot | Remarks |
@@ -530,7 +542,7 @@ Below level 100 the bot reacts later and makes more mistakes. The effects grow w
 | Effect | Level 1 | Level 50 | Level 75 | Level 100 |
 | :--- | :---: | :---: | :---: | :---: |
 | Turn rate (direction units per tick) | 3 | 7 | 9 | 12 |
-| Reaction delay (ticks) | 4 | 2 | 1 | 0 |
+| Reaction delay (ticks) to new shots and course changes | 4 | 2 | 1 | 0 |
 | Aiming error, drifting (±3 · u dir units) | ±3 | ±1.9 | ±1.1 | 0 |
 | Steering error, drifting (±4 · u) | ±4 | ±2.5 | ±1.5 | 0 |
 | Overlooked shots (30 % · u) | 30 % | 19 % | 11 % | 0 |
@@ -538,7 +550,7 @@ Below level 100 the bot reacts later and makes more mistakes. The effects grow w
 | Noise on plan costs (500 · u) | 500 | 310 | 190 | 0 |
 | Opponent motion models | no | yes | yes | yes |
 
-Lower levels also reconsider their target less often and fall back more readily. Measured with the older version on *The Killing Field* against ball bots at level 100, the duel kill/death ratio is 2.4 at level 100, 0.9 at level 75, 0.4 at level 50 and 0.2 at level 25.
+Lower levels also reconsider their target less often and fall back more readily. Measured with the older version on *The Killing Field* against ball bots at level 100, the duel kill/death ratio is 2.4 at level 100, 0.9 at level 75, 0.4 at level 50 and 0.2 at level 25. Since then the bot accounts for its reaction delay: it still notices new shots and course changes late, but no longer takes old positions for current ones. With two smartbots and two ball bots at level 75 in the game, two fightbots now reach 1.9 at level 100, 1.45 at level 75, 0.8 at level 50, 0.45 at level 25 and 0.2 at level 1.
 
 ### CPU usage
 

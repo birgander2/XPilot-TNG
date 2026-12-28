@@ -82,24 +82,29 @@
 /* circling an enemy: speeds in px/tick, costs per tick */
 #define FB_ORBIT_V		12.0	/* speed around him */
 #define FB_ORBIT_COST		10.0	/* per px/tick missing to that */
-#define FB_CLOSING_COST		4.0	/* rushing him, per (px/tick)^2 */
+#define FB_CLOSING_COST		3.6	/* rushing him, per (px/tick)^2 */
 #define FB_NEAR_COST		300.0	/* inside the fighting distance */
-#define FB_EXPOSED_COST		500.0	/* right in front of his guns */
+#define FB_EXPOSED_COST		300.0	/* right in front of his guns */
 #define FB_HIS_TURN		6	/* he turns after us this fast (dir units/tick) */
 #define FB_RAM_LATER		0.06	/* share of the ram cost from 3 ticks ahead on */
 #define FB_SNEAK_V		12.0	/* hunting speed close to him */
-#define FB_SNEAK_DIST		900.0
+#define FB_SNEAK_DIST		820.0
 #define FB_RUN_CHANCE		0.20	/* attack run when he looks away */
 #define FB_VIEW_HW		(MAX_VIEW_WIDTH / 2.0)
 #define FB_VIEW_HH		(MAX_VIEW_HEIGHT / 2.0)
 #define FB_MEMORY		(4 * 12)	/* ticks an unseen enemy is remembered */
-#define FB_THREAT_TICKS		(5 * 12)
+#define FB_THREAT_TICKS		(3 * 12)
+/* the main opponent, see Fb_pick_target() */
+#define FB_STICK		0.4	/* he counts as this much closer */
+#define FB_KEEP_TICKS		(10 * 12)	/* remembered this long out of contact */
+#define FB_DEFEND_DIST		450.0	/* others this close and after us come first */
+#define FB_DEFEND_TICKS		(90)	/* longer than that: the new main opponent */
 #define FB_BOUNCE_COST		60.0
 #define FB_BUMP_COST		30.0	/* hitting a wall, per (px/tick)^2 straight into it */
 #define FB_IMPACT_COST		10.0	/* the same for one ahead, beyond the rollout */
 #define FB_RICH_SHOTS		40	/* maxPlayerShots from which on shots are plenty */
 #define FB_SPRAY		8	/* then fire at him this far off the nose (dir units) */
-#define FB_SHOT_COST		4e4	/* a hit by a seen shot */
+#define FB_SHOT_COST		6.5e4	/* a hit by a seen shot */
 #define FB_VSHOT_COST		2.2e3	/* a hit by a virtual shot */
 /*
  * Skill below level 100 (see Bot_unskill(): 0 at level 100, 1 at level 1).
@@ -111,7 +116,7 @@
 #define FB_POWER_LOSS		0.08	/* share of the thrust lost at level 1 */
 #define FB_OVERLOOK		0.30	/* share of shots overlooked at level 1 */
 #define FB_LEARN_SUBDIR		"xpilot-tng/fightbot"
-#define FB_LEARN_VERSION	2
+#define FB_LEARN_VERSION	3
 #define FB_SAVE_TICKS		(300 * 12)
 
 #ifndef FB_DEBUG
@@ -147,10 +152,10 @@ static const struct {
     const char	*name;
     double	init, lo, hi, sigma;
 } fb_gene_def[FB_NGENES] = {
-    { "distance",   0.42, 0.18, 0.90, 0.06 },	/* fighting distance / shot range */
+    { "distance",   0.27, 0.18, 0.90, 0.06 },	/* fighting distance / shot range */
     { "aggression", 0.65, 0.20, 1.00, 0.08 },	/* how much it takes to fall back */
     { "evasion",    1.00, 0.40, 2.50, 0.15 },	/* weight of dodging */
-    { "aim",        1.00, 0.30, 3.00, 0.15 },	/* weight of pointing at the lead */
+    { "aim",        1.27, 0.30, 3.00, 0.15 },	/* weight of pointing at the lead */
     { "spread",     0.80, 0.00, 2.00, 0.15 },	/* shots covering dodges */
     { "fallback",   48.0, 18.0, 110.0, 8.00 },	/* most ticks spent falling back */
 };
@@ -180,6 +185,7 @@ typedef struct {
     bool	known, seen, radar;
     double	x, y, vx, vy;	/* absolute px, px/tick */
     double	ax, ay;		/* acceleration, from what was seen */
+    double	seen_vx, seen_vy;	/* velocity last seen, before Fb_perceive() leads it */
     int		dir;
     bool	shield;
     unsigned long last_seen, last_known, radar_time;
@@ -211,6 +217,10 @@ typedef struct {
     int		war_id;		/* reprogrammed or at war: only this one */
     fb_contact_t c[NUM_IDS];
     unsigned long threat_time[NUM_IDS];
+    /* the enemy to stay on, also while fending off another one */
+    int		main_id;
+    bool	defending;
+    unsigned long defend_since, defend_seen;
     /* flight */
     int		plan_len;
     short	plan_dir[FB_H];
@@ -1511,14 +1521,21 @@ static void Fb_perceive(player_t *pl, fb_data_t *d, int level)
 	c->radar = false;
 	if (c->seen) {
 	    if (c->known && c->last_seen == FbTick - 1) {
-		c->ax = 0.6 * c->ax + 0.4 * (s->vx - c->vx);
-		c->ay = 0.6 * c->ay + 0.4 * (s->vy - c->vy);
+		c->ax = 0.6 * c->ax + 0.4 * (s->vx - c->seen_vx);
+		c->ay = 0.6 * c->ay + 0.4 * (s->vy - c->seen_vy);
 	    } else
 		c->ax = c->ay = 0.0;
-	    c->x = s->x;
-	    c->y = s->y;
-	    c->vx = s->vx;
-	    c->vy = s->vy;
+	    c->seen_vx = s->vx;
+	    c->seen_vy = s->vy;
+	    /*
+	     * The reaction delay hides what he changed since; that he keeps
+	     * moving is no news.  Half his acceleration: he may stop thrusting.
+	     */
+	    c->x = s->x + s->vx * delay;
+	    c->y = s->y + s->vy * delay;
+	    Fb_wrap_pos(&c->x, &c->y);
+	    c->vx = s->vx + 0.5 * c->ax * delay;
+	    c->vy = s->vy + 0.5 * c->ay * delay;
 	    c->dir = s->dir;
 	    c->shield = s->shield;
 	    c->known = true;
@@ -1604,8 +1621,8 @@ static bool Fb_object_hostile(player_t *pl, object_t *o)
 
 /*
  * Seen dangers: shots, missiles, mines in view.  With the reaction delay
- * a shot is seen where it was 'delay' ticks ago, and at low levels some
- * are overlooked.  Also notes near misses, who shoots at us and how much
+ * a new shot is noticed 'delay' ticks late (where it is then is no secret,
+ * it flies straight on), and at low levels some are overlooked.  Also notes near misses, who shoots at us and how much
  * the enemies fire.
  */
 static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
@@ -1647,8 +1664,6 @@ static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	if (overlook > 0
 	    && (((unsigned)Object_slot(o) * 2654435761u) >> 16) % 1000 < overlook)
 	    continue;
-	rx -= o->vel.x * delay;
-	ry -= o->vel.y * delay;
 	dist = LENGTH(rx, ry);
 	if (o->type == OBJ_SMART_SHOT || o->type == OBJ_TORPEDO)
 	    d->missile_dist = MIN(d->missile_dist, dist);
@@ -1995,7 +2010,7 @@ static void Fb_policy(const fb_ctx_t *cx, const fb_state_t *s, double trx, doubl
 	ax = vdx - s->vx;
 	ay = vdy - s->vy;
 	amag = LENGTH(ax, ay);
-	if (amag > 4.0 * cx->acc) {
+	if (amag > 5.3 * cx->acc) {
 	    *want = Bot_dir_of(ax, ay);
 	    *thrust = ABS(Bot_angle_diff(*want, s->dir)) <= 10;
 	    return;
@@ -2141,7 +2156,7 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 		}
 		err = ABS(Bot_angle_diff(s.dir, lead));
 		/* pointing at the lead soon is worth most, being on it more */
-		cost += cx->aim_w * (t < 4 ? 10.0 : 3.0) * MIN(err, 32);
+		cost += cx->aim_w * (t < 4 ? 13.5 : 3.0) * MIN(err, 32);
 		if (t < 4 && tof < cx->shot_life
 		    && err <= (FB_SHIP_R + 2.0) / MAX(dist, 1.0) * RES / (2.0 * PI))
 		    cost -= cx->aim_w * 350.0 * (4 - t);
@@ -2555,13 +2570,18 @@ static double Fb_fight_dist(fb_data_t *d, player_t *e)
 
 /*
  * Pick the enemy to go for: the war target only, if there is one;
- * otherwise the closest known enemy, attackers and the current target
- * first.  Lower levels reconsider less often.
+ * otherwise the closest known enemy, attackers first.  He becomes the main
+ * opponent and is preferred until he is dead, gone or somebody else is a
+ * much better choice.  Another enemy who comes close and goes for us is
+ * fended off meanwhile, then it is back to the main opponent.
+ * Lower levels reconsider less often.
  */
 static void Fb_pick_target(player_t *pl, fb_data_t *d, int level)
 {
     double ox = Bot_px(pl->pos.cx), oy = Bot_px(pl->pos.cy), best = 1e30;
-    int i, every = 3 + (int)(8.0 * Bot_unskill(level)), best_id = NO_ID;
+    int i, every = 3 + (int)(8.0 * Bot_unskill(level)), best_id = NO_ID, att_id = NO_ID;
+    double att_dist = FB_DEFEND_DIST;
+    player_t *m;
 
     if (d->war_id != NO_ID) {
 	player_t *w = Fb_id_ok(d->war_id) ? Player_by_id(d->war_id) : NULL;
@@ -2577,6 +2597,14 @@ static void Fb_pick_target(player_t *pl, fb_data_t *d, int level)
 	&& d->c[d->target_id].known)
 	return;
     d->last_pick = FbTick;
+    m = d->main_id != NO_ID ? Player_by_id(d->main_id) : NULL;
+    if (m == NULL || Fb_ally(pl, m) || !Bot_player_active(m)
+	|| FbTick - d->c[d->main_id].last_known > FB_KEEP_TICKS)
+	d->main_id = NO_ID;
+    else if (d->c[d->main_id].known)
+	/* only those closer than he is */
+	att_dist = MIN(att_dist, 0.9 * Bot_dist(ox, oy, d->c[d->main_id].x,
+						d->c[d->main_id].y));
     for (i = 0; i < NumPlayers; i++) {
 	player_t *e = Player_by_index(i);
 	fb_contact_t *c;
@@ -2590,13 +2618,21 @@ static void Fb_pick_target(player_t *pl, fb_data_t *d, int level)
 	dist = Bot_dist(ox, oy, c->x, c->y);
 	cost = dist;
 	if (!Fb_line_free(ox, oy, c->x, c->y))
-	    cost *= 1.5;
+	    cost *= 1.75;
 	if (c->seen)
 	    cost *= 0.85;
 	if (FbTick - d->threat_time[e->id] < FB_THREAT_TICKS)
-	    cost *= 0.55;
-	if (e->id == d->target_id)
-	    cost *= 0.7;
+	    cost *= 0.72;
+	if (e->id == d->main_id)
+	    cost *= FB_STICK;
+	else if (d->main_id != NO_ID && c->seen && !c->shield && dist < att_dist
+		 && (FbTick - d->threat_time[e->id] < 2 * 12
+		     || ABS(Bot_angle_diff(c->dir, Bot_dir_of(Bot_wdx(ox - c->x),
+							      Bot_wdy(oy - c->y)))) < 14)
+		 && Fb_line_free(ox, oy, c->x, c->y)) {
+	    att_dist = dist;
+	    att_id = e->id;
+	}
 	if (c->seen && c->shield)
 	    cost *= 1.6;	/* fresh spawn shield: come back later */
 	if (FbTick - c->last_known > 12)
@@ -2605,6 +2641,23 @@ static void Fb_pick_target(player_t *pl, fb_data_t *d, int level)
 	    best = cost;
 	    best_id = e->id;
 	}
+    }
+    if (best_id != NO_ID)
+	d->main_id = best_id;
+    if (att_id != NO_ID && att_id != d->main_id) {
+	if (!d->defending)
+	    d->defend_since = FbTick;
+	d->defending = true;
+	d->defend_seen = FbTick;
+	if (FbTick - d->defend_since > FB_DEFEND_TICKS)
+	    d->main_id = att_id;	/* that is a fight of its own */
+	best_id = att_id;
+    } else if (d->defending) {
+	/* not back and forth: he may only have turned for a moment */
+	if (FbTick - d->defend_seen > 6)
+	    d->defending = false;
+	else if (d->target_id != NO_ID && d->c[d->target_id].seen)
+	    best_id = d->target_id;
     }
     if (best_id != d->target_id && best_id != NO_ID)
 	FB_LOG("[fightbot] %s targets %s\n", pl->name, Player_by_id(best_id)->name);
@@ -2818,7 +2871,7 @@ static double Fb_outgunned(player_t *pl, fb_data_t *d, player_t *tgt)
 /* How much of that it takes to fall back. */
 static double Fb_nerve(const fb_data_t *d, double u, bool war)
 {
-    return 0.7 + 1.9 * d->gene[G_AGGR] * (1.0 - 0.5 * u) + (war ? 0.8 : 0.0);
+    return 0.52 + 1.43 * d->gene[G_AGGR] * (1.0 - 0.5 * u) + (war ? 0.6 : 0.0);
 }
 
 /*
@@ -2908,14 +2961,14 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
     }
 
     /* fuel: refuel when nobody is close, fight on when someone is */
-    refuel_lo = MAX(Fb_fuel_ref(pl) * 0.25, 80.0);
+    refuel_lo = MAX(Fb_fuel_ref(pl) * 0.18, 80.0);
     if (d->mode == FB_REFUEL) {
 	/* no way closer in a while: give up on that station */
 	if (d->station >= 0 && FbTick - d->mode_since > 15 * 12
 	    && Bot_dist(ox, oy, Bot_px(Fuel_by_index(d->station)->pos.cx),
 		       Bot_px(Fuel_by_index(d->station)->pos.cy)) > 200.0)
 	    d->station = -1;
-	if (pl->fuel.sum >= MIN(Fb_fuel_ref(pl) * 0.9, pl->fuel.max - 1.0)
+	if (pl->fuel.sum >= MIN(Fb_fuel_ref(pl) * 0.93, pl->fuel.max - 1.0)
 	    || (near_enemy < 600.0 && pl->fuel.sum >= 20.0) || d->station < 0
 	    || Fuel_by_index(d->station)->fuel < 5.0)
 	    Fb_set_mode(d, FB_HUNT);
@@ -2936,7 +2989,7 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 
 	/* until it got quieter, not for a fixed time */
 	if (tgt != NULL && c->known && FbTick < d->fallback_until
-	    && (back < 8 || Fb_outgunned(pl, d, tgt) > 0.35 * Fb_nerve(d, u, war)))
+	    && (back < 8 || Fb_outgunned(pl, d, tgt) > 0.53 * Fb_nerve(d, u, war)))
 	    return;
 	d->fallback_cool = FbTick + 12;
 	Fb_set_mode(d, FB_ENGAGE);
@@ -3129,7 +3182,7 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
     bool goal = false;
 
     cx->aim_w = 4.0 * d->gene[G_AIM];
-    cx->band_w = 20.0;
+    cx->band_w = 27.0;
     cx->vmax = 14.0 + 6.0 * (1.0 - u);
     {
 	/* thrust burns fuel: the less there is, the more a tick of it costs */
@@ -3641,6 +3694,7 @@ static void Robot_fight_create(player_t *pl, char *str)
     d->learn = true;
     d->target_id = NO_ID;
     d->war_id = NO_ID;
+    d->main_id = NO_ID;
     d->station = -1;
     d->last_killer = NO_ID;
     d->mode = FB_SEARCH;
@@ -3681,6 +3735,8 @@ static void Robot_fight_go_home(player_t *pl)
     d->push_ticks = d->frozen_ticks = 0;
     d->unstick_until = d->escape_until = 0;
     d->run_phase = 0;
+    d->main_id = NO_ID;
+    d->defending = false;
     if (d->destruct) {
 	Player_self_destruct(pl, false);
 	d->destruct = false;
