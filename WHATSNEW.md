@@ -2,12 +2,14 @@
 
 ## 5.1.2 ()
 
+- Fixed macOS build [@wuan]
 - Lauchner: Allow mixing of different smartbot types
-- Server / Client: Spectator mode - watch games live
+- **Spectator mode** - watch games live without joining as player
 - Client: Alternative modern panel layout
-- Smartbot: Retared the fightbots a bit (no attack via radar anymore...)
-- Smartbot: Fightbots fight more carefully: they circle their enemy at a distance instead of rushing in
-- Smartbot: Fightbots crash into walls much less and fire more on maps with plenty of shots
+- Server: Fixed missile wall avoidance bug when target is _before_ the wall.
+- Fightbot: Various enhancements (less kamikaze, less wall crashes, more dogfight, ...)
+- Smartbot: Fixed tailspinning while cruising, improved mine and missile avoidance
+- Various small bugfixes & improvements
 
 
 ## 5.1.1 (2026-12-12)

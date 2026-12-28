@@ -578,7 +578,6 @@ void Fire_general_shot(int id, int team,
 		sound_play_sensors(pl->pos, FIRE_HEAT_SHOT_SOUND);
 	    max_speed = SMART_SHOT_MAX_SPEED * HEAT_SPEED_FACT;
 	    turnspeed = SMART_TURNSPEED * HEAT_SPEED_FACT;
-	    speed *= HEAT_SPEED_FACT;
 	    break;
 
 	case OBJ_SMART_SHOT:
@@ -1538,7 +1537,7 @@ void Update_missile(missileobject_t *missile)
     if (missile->type == OBJ_HEAT_SHOT) {
 	heatobject_t *heat = HEAT_PTR(missile);
 
-	acc = SMART_SHOT_ACC * HEAT_SPEED_FACT;
+	acc = SMART_SHOT_ACC * HEAT_ACC_FACT;
 	if (heat->heat_lock_id >= 0) {
 	    clpos_t engine;
 
@@ -1696,8 +1695,8 @@ void Update_missile(missileobject_t *missile)
 	};
 
 	/*
-	 * Look ahead along the current course in half block steps and
-	 * slow down if a wall is coming up before the target.
+	 * Look ahead along the current course in steps of BLOCK_PARTS
+	 * blocks and slow down if a wall is coming up before the target.
 	 */
 #define BLOCK_PARTS 2
 	vx = missile->vel.x;
@@ -1712,7 +1711,7 @@ void Update_missile(missileobject_t *missile)
 	    x += vx;
 	    y += vy;
 	    if (Missile_wall_at(missile, x, y)) {
-		if (range > (SMART_SHOT_LOOK_AH-i)*(BLOCK_SZ/BLOCK_PARTS)) {
+		if (range > (SMART_SHOT_LOOK_AH-i+1)*(BLOCK_SZ*BLOCK_PARTS)) {
 		    if (shot_speed > SMART_SHOT_MIN_SPEED)
 			shot_speed -= acc * (SMART_SHOT_DECFACT+1);
 		}

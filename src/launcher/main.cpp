@@ -76,29 +76,23 @@ static LauncherFonts SetupFonts(ImGuiIO& io, const std::string& app_dir) {
     if (!env_dir.empty() && env_dir.back() != '/') env_dir += '/';
     const std::string conf_dir = CONF_DATADIR;
 
-    std::vector<std::string> regular_candidates = {
-        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/liberation-fonts/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        app_dir + "/../lib/fonts/IBMPlexMono-Medium.ttf",
-        app_dir + "/lib/fonts/IBMPlexMono-Medium.ttf",
-        "lib/fonts/IBMPlexMono-Medium.ttf",
-        env_dir + "fonts/IBMPlexMono-Medium.ttf",
-        conf_dir + "fonts/IBMPlexMono-Medium.ttf"
+    // Bundled fonts come first so the launcher looks the same on every platform;
+    // the system fonts are only a fallback.
+    auto candidates = [&](const std::string& name, const std::string& fallback) {
+        return std::vector<std::string>{
+            app_dir + "/../lib/fonts/" + name,
+            app_dir + "/lib/fonts/" + name,
+            "lib/fonts/" + name,
+            env_dir + "fonts/" + name,
+            conf_dir + "fonts/" + name,
+            "/usr/share/fonts/dejavu/" + name,
+            "/usr/share/fonts/truetype/dejavu/" + name,
+            "/usr/share/fonts/liberation-fonts/" + fallback,
+            "/usr/share/fonts/truetype/liberation/" + fallback
+        };
     };
-
-    std::vector<std::string> bold_candidates = {
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/liberation-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        app_dir + "/../lib/fonts/VeraMoBd.ttf",
-        app_dir + "/lib/fonts/VeraMoBd.ttf",
-        "lib/fonts/VeraMoBd.ttf",
-        env_dir + "fonts/VeraMoBd.ttf",
-        conf_dir + "fonts/VeraMoBd.ttf"
-    };
+    const auto regular_candidates = candidates("DejaVuSans.ttf", "LiberationSans-Regular.ttf");
+    const auto bold_candidates = candidates("DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf");
 
     std::string reg_path = FindFontFile(regular_candidates);
     std::string bold_path = FindFontFile(bold_candidates);
