@@ -1320,10 +1320,11 @@ static int         score_num_rows = 0;     /* highest entry number + 1 */
 /*
  * Score table columns.  Heading and entries are built from the same
  * widths so the labels always sit over their columns (monospace font):
- *   mychar "c ", race (timing) "%4s ", alliance "A " (only while any
+ *   type "%-2s ", race (timing) "%4s ", alliance "A " (only while any
  *   player is in an alliance), score, life " %4d", two spaces, name.
- * Team play: mychar, score, two spaces, name "%-18s", life.
+ * Team play: type, score, two spaces, name "%-18s", life.
  */
+#define SCORE_TYPE_W    2
 #define SCORE_RACE_W    4
 #define SCORE_LIFE_W    4
 #define SCORE_NAME_W    18
@@ -1331,6 +1332,33 @@ static int         score_num_rows = 0;     /* highest entry number + 1 */
 static int Score_width(void)
 {
     return Using_score_decimals() ? 9 - showScoreDecimals : 6;
+}
+
+/*
+ * Text of the type column: normally just mychar.  The server sends 'S' for
+ * every kind of smart robot, but names the kind in the robot's host name
+ * ("<type>bot.from.hell").
+ */
+static void Score_type(char *buf, size_t size, const other_t *other)
+{
+    static const struct {
+        const char *host, *label;
+    } bots[] = {
+        { "smartbot.from.hell", "SB" },
+        { "ballbot.from.hell",  "BB" },
+        { "fightbot.from.hell", "FB" },
+        { "racebot.from.hell",  "RB" },
+    };
+
+    if (other->mychar == 'S') {
+        for (size_t i = 0; i < sizeof(bots) / sizeof(bots[0]); i++) {
+            if (!strcmp(other->host_name, bots[i].host)) {
+                strlcpy(buf, bots[i].label, size);
+                return;
+            }
+        }
+    }
+    snprintf(buf, size, "%c", other->mychar);
 }
 
 static bool Score_any_alliance(void)
@@ -1354,13 +1382,13 @@ static void Score_heading(char *buf, size_t size)
         snprintf(life, sizeof(life), " %*s", SCORE_LIFE_W, "LIFE");
 
     if (BIT(Setup->mode, TEAM_PLAY)) {
-        snprintf(buf, size, "  %*s  %-*s%s",
-                 Score_width(), "SCORE", SCORE_NAME_W, "NAME", life);
+        snprintf(buf, size, "%*s %*s  %-*s%s",
+                 SCORE_TYPE_W, "", Score_width(), "SCORE", SCORE_NAME_W, "NAME", life);
     } else {
         if (BIT(Setup->mode, TIMING))
             snprintf(race, sizeof(race), "%*s ", SCORE_RACE_W, "LAP");
-        snprintf(buf, size, "  %s%s%*s%s  NAME",
-                 race, Score_any_alliance() ? "AL" : "",
+        snprintf(buf, size, "%*s %s%s%*s%s  NAME",
+                 SCORE_TYPE_W, "", race, Score_any_alliance() ? "AL" : "",
                  Score_width(), "SCORE", life);
     }
 }
@@ -1408,6 +1436,7 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
         if (entry_num < 0 || entry_num >= MAX_SCORE_ROWS) return;
     } else if (ey > (float)(top_height - 12)) return;
 
+    char typeStr[4];
     char raceStr[16] = "";
     char teamStr[4] = "  ";
     char lifeStr[16] = "";
@@ -1419,6 +1448,7 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
                  other->nick_name, other->user_name, other->host_name);
     } else {
         /* column widths: see Score_heading() */
+        Score_type(typeStr, sizeof(typeStr), other);
         if (BIT(Setup->mode, TIMING)) {
             char lap[16] = "";
 
@@ -1449,11 +1479,11 @@ void Paint_score_entry(int entry_num, other_t *other, bool is_team)
         }
 
         if (BIT(Setup->mode, TEAM_PLAY)) {
-            snprintf(label, sizeof(label), "%c %s  %-*s%s",
-                     other->mychar, scoreStr, SCORE_NAME_W, other->nick_name, lifeStr);
+            snprintf(label, sizeof(label), "%-*s %s  %-*s%s",
+                     SCORE_TYPE_W, typeStr, scoreStr, SCORE_NAME_W, other->nick_name, lifeStr);
         } else {
-            snprintf(label, sizeof(label), "%c %s%s%s%s  %s",
-                     other->mychar, raceStr, teamStr, scoreStr, lifeStr, other->nick_name);
+            snprintf(label, sizeof(label), "%-*s %s%s%s%s  %s",
+                     SCORE_TYPE_W, typeStr, raceStr, teamStr, scoreStr, lifeStr, other->nick_name);
         }
     }
 
