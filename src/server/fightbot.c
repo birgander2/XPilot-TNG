@@ -38,13 +38,15 @@
  *    as in the race bot.  Candidate manoeuvres are simulated a little under
  *    two seconds ahead and scored on dodging shots (and virtual shots of
  *    enemies pointing at the bot), rams and walls, on pointing at the lead
- *    of the target early and on keeping the fighting distance.
+ *    of the target early, on circling him at the fighting distance without
+ *    rushing him and on staying out of the front of his guns.  When he
+ *    looks away the bot sometimes takes the chance for an attack run.
  *  - Firing: whenever a shot of any gun would hit an enemy on its predicted
  *    course and the line is free; at the target also shots that cover the
- *    ways it can dodge.
- *  - Tactics: fight, fall back for a moment when outgunned or under heavy
- *    fire and attack again, refuel, fetch items the ship needs.  Items are
- *    used when they help.
+ *    ways it can dodge, many more of them where shots are plenty.
+ *  - Tactics: fight, fall back when outgunned or under heavy fire until it
+ *    gets quieter and attack again, refuel, fetch items the ship needs.
+ *    Items are used when they help.
  *  - Reprogrammed with an ECM (or at war after a kill) the bot goes for the
  *    new enemy only and searches him.
  *  - Learning: per opponent, for the session, which motion model predicts
@@ -76,13 +78,29 @@
 #define FB_PRED_T		8	/* opponent model: prediction horizon (ticks) */
 #define FB_NMODELS		3	/* opponent model: acceleration factors */
 #define FB_GUN_OFF		12.0	/* the gun sits this far ahead (px) */
+#define FB_CONE			14	/* half the cone his guns threaten (dir units) */
+/* circling an enemy: speeds in px/tick, costs per tick */
+#define FB_ORBIT_V		12.0	/* speed around him */
+#define FB_ORBIT_COST		10.0	/* per px/tick missing to that */
+#define FB_CLOSING_COST		4.0	/* rushing him, per (px/tick)^2 */
+#define FB_NEAR_COST		300.0	/* inside the fighting distance */
+#define FB_EXPOSED_COST		500.0	/* right in front of his guns */
+#define FB_HIS_TURN		6	/* he turns after us this fast (dir units/tick) */
+#define FB_RAM_LATER		0.06	/* share of the ram cost from 3 ticks ahead on */
+#define FB_SNEAK_V		12.0	/* hunting speed close to him */
+#define FB_SNEAK_DIST		900.0
+#define FB_RUN_CHANCE		0.20	/* attack run when he looks away */
 #define FB_VIEW_HW		(MAX_VIEW_WIDTH / 2.0)
 #define FB_VIEW_HH		(MAX_VIEW_HEIGHT / 2.0)
 #define FB_MEMORY		(4 * 12)	/* ticks an unseen enemy is remembered */
 #define FB_THREAT_TICKS		(5 * 12)
 #define FB_BOUNCE_COST		60.0
+#define FB_BUMP_COST		30.0	/* hitting a wall, per (px/tick)^2 straight into it */
+#define FB_IMPACT_COST		10.0	/* the same for one ahead, beyond the rollout */
+#define FB_RICH_SHOTS		40	/* maxPlayerShots from which on shots are plenty */
+#define FB_SPRAY		8	/* then fire at him this far off the nose (dir units) */
 #define FB_SHOT_COST		4e4	/* a hit by a seen shot */
-#define FB_VSHOT_COST		1.5e3	/* a hit by a virtual shot */
+#define FB_VSHOT_COST		2.2e3	/* a hit by a virtual shot */
 /*
  * Skill below level 100 (see Bot_unskill(): 0 at level 100, 1 at level 1).
  */
@@ -93,7 +111,7 @@
 #define FB_POWER_LOSS		0.08	/* share of the thrust lost at level 1 */
 #define FB_OVERLOOK		0.30	/* share of shots overlooked at level 1 */
 #define FB_LEARN_SUBDIR		"xpilot-tng/fightbot"
-#define FB_LEARN_VERSION	1
+#define FB_LEARN_VERSION	2
 #define FB_SAVE_TICKS		(300 * 12)
 
 #ifndef FB_DEBUG
@@ -134,7 +152,7 @@ static const struct {
     { "evasion",    1.00, 0.40, 2.50, 0.15 },	/* weight of dodging */
     { "aim",        1.00, 0.30, 3.00, 0.15 },	/* weight of pointing at the lead */
     { "spread",     0.80, 0.00, 2.00, 0.15 },	/* shots covering dodges */
-    { "fallback",   30.0, 12.0, 72.0, 5.00 },	/* ticks spent falling back */
+    { "fallback",   48.0, 18.0, 110.0, 8.00 },	/* most ticks spent falling back */
 };
 
 /* ------------------------------------------------------------------------
@@ -235,7 +253,12 @@ typedef struct {
     int		tac, tac_opp;
     bool	tac_active;
     unsigned long tac_seen;
+    /* circling: which way round (1 counterclockwise, -1 clockwise, 0 none) */
+    int		orb_side, orb_opp;
+    unsigned long orb_since, orb_until;
     /* attack runs */
+    bool	run_only;	/* this fight is fought with attack runs alone */
+    unsigned long run_next;	/* not before this tick */
     int		run_phase;	/* 0 none, 1 inbound, 2 extending */
     int		run_side;
     double	run_ux, run_uy, run_min, run_gx, run_gy;
@@ -246,6 +269,7 @@ typedef struct {
     double	x, y, vx, vy;
     int		dir;
     int		hits;
+    double	bump;		/* sum of the squared speeds into walls */
     bool	crashed;
 } fb_state_t;
 
@@ -299,6 +323,11 @@ typedef struct {
     /* combat */
     bool	has_target, engage, run;
     double	tx, ty, tvx, tvy, tax, tay;	/* relative */
+    int		tdir;			/* his heading */
+    int		orb_side;
+    double	orb_v, orb_w;		/* circling speed and its weight */
+    double	expo_w, near_w, close_w;	/* see Fb_orbit() */
+    double	sneak_v;		/* faster than this costs, he is close */
     double	d_pref, d_min, aim_w, band_w, shot_speed, shot_life;
     /* threats */
     int		nshots;
@@ -309,6 +338,7 @@ typedef struct {
     double	thrust_cost;		/* per tick of thrust: fuel is short */
     int		worm_ok;		/* the wormhole our way goes through, -1 */
     double	vlim;			/* faster than this costs */
+    double	bump_w;			/* how much hitting walls matters */
     bool	through;		/* point goal to fly through (items) */
 } fb_ctx_t;
 
@@ -1343,23 +1373,33 @@ static double Fb_opp_respect(player_t *e)
     return r;
 }
 
+/* How much better attack runs went against him than dogfights: -1 .. 1. */
+static double Fb_run_edge(player_t *e)
+{
+    fb_opp_t *o = Fb_opp(e);
+    double v;
+
+    if (o == NULL)
+	return 0.0;
+    v = o->tac_r[FB_TAC_RUN] / (o->tac_n[FB_TAC_RUN] + 3.0)
+	- o->tac_r[FB_TAC_DOGFIGHT] / (o->tac_n[FB_TAC_DOGFIGHT] + 3.0);
+    LIMIT(v, -1.0, 1.0);
+    return v;
+}
+
 /*
- * Which tactic for a fight against him: the one that went best against
- * him so far (dogfight a little favoured), with some exploration while
- * there are few fights to go by.
+ * How to fight him: circling, with an attack run when the chance is
+ * there.  Attack runs alone only now and then, and only against somebody
+ * they went clearly better against.
  */
 static int Fb_choose_tactic(player_t *e)
 {
     fb_opp_t *o = Fb_opp(e);
-    double v[2];
-    int k;
 
-    if (o == NULL)
-	return FB_TAC_DOGFIGHT;
-    for (k = 0; k < 2; k++)
-	v[k] = (o->tac_r[k] + (k == FB_TAC_DOGFIGHT ? 0.5 : 0.0)) / (o->tac_n[k] + 1.0)
-	    + Fb_gauss() * 0.5 / sqrt(o->tac_n[k] + 1.0);
-    return v[FB_TAC_RUN] > v[FB_TAC_DOGFIGHT] ? FB_TAC_RUN : FB_TAC_DOGFIGHT;
+    if (o != NULL && o->tac_n[FB_TAC_RUN] >= 4.0 && Fb_run_edge(e) > 0.25
+	&& rfrac() < 0.15)
+	return FB_TAC_RUN;
+    return FB_TAC_DOGFIGHT;
 }
 
 /* A fight is over: +1 he died, -1 we died, 0 it fizzled out. */
@@ -1728,6 +1768,7 @@ static void Fb_ship_wall(const fb_ctx_t *cx, fb_state_t *s, double px, double py
     vn = s->vx * nx + s->vy * ny;
     if (vn >= 0.0)
 	return;
+    s->bump += vn * vn;
     tx = -ny;
     ty = nx;
     vt = s->vx * tx + s->vy * ty;
@@ -1943,12 +1984,14 @@ static void Fb_policy(const fb_ctx_t *cx, const fb_state_t *s, double trx, doubl
 
     if (cx->has_target && cx->engage && !cx->run) {
 	double rx = trx - s->x, ry = try_ - s->y, dist = LENGTH(rx, ry);
-	double close, vdx, vdy, ldir, tof;
+	double close, orb, vdx, vdy, ldir, tof;
 
 	close = (dist - cx->d_pref) * 0.06;
 	LIMIT(close, -0.5 * cx->vmax, cx->vmax);
-	vdx = cx->tvx + rx / MAX(dist, 1.0) * close;
-	vdy = cx->tvy + ry / MAX(dist, 1.0) * close;
+	/* across his line of sight: around him */
+	orb = cx->orb_side * cx->orb_v;
+	vdx = cx->tvx + (rx * close + ry * orb) / MAX(dist, 1.0);
+	vdy = cx->tvy + (ry * close - rx * orb) / MAX(dist, 1.0);
 	ax = vdx - s->vx;
 	ay = vdy - s->vy;
 	amag = LENGTH(ax, ay);
@@ -1998,8 +2041,8 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 			 fb_flags_t *fl)
 {
     fb_state_t s = cx->s0;
-    double cost = 0.0, need = cx->ship_r + cx->margin, gmin = 1e9;
-    int t, i, hits = 0;
+    double cost = 0.0, need = cx->ship_r + cx->margin, gmin = 1e9, bump = 0.0;
+    int t, i, hits = 0, nose = cx->tdir;
 
     need = MIN(need, cx->clear0 - 1.0);
     if (fl)
@@ -2038,8 +2081,21 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 	    return cost;
 	}
 	if (s.hits > hits) {
-	    cost += FB_BOUNCE_COST * (s.hits - hits);
+	    /* brushing a wall is fine, slamming into it is not */
+	    cost += FB_BOUNCE_COST * (s.hits - hits) + cx->bump_w * FB_BUMP_COST * (s.bump - bump);
 	    hits = s.hits;
+	    bump = s.bump;
+	}
+	/* through the wormhole we want: what is behind it does not matter */
+	if (cx->worm_ok >= 0
+	    && sqr(Bot_wdx(cx->ox + s.x - WormX[cx->worm_ok]))
+	       + sqr(Bot_wdy(cx->oy + s.y - WormY[cx->worm_ok]))
+	       < sqr((double)WORMHOLE_RADIUS / CLICK)) {
+	    double left = cx->field ? MAX(0.0, Fb_field_value(cx->field, WormX[cx->worm_ok],
+							      WormY[cx->worm_ok])
+					  - cx->goal_slack) : 0.0;
+
+	    return cost + left * (1.0 + cx->run_w * (FB_H - t));
 	}
 	/* wormholes we do not mean to take throw us anywhere */
 	for (i = 0; i < NumWorm; i++) {
@@ -2059,6 +2115,14 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 	if (cx->run_w > 0.0 && cx->field)
 	    cost += cx->run_w * MAX(0.0, Fb_field_value(cx->field, cx->ox + s.x, cx->oy + s.y)
 				    - cx->goal_slack);
+
+	/* he is close: come around the corner slowly enough to react */
+	if (cx->sneak_v > 0.0) {
+	    double v = LENGTH(s.vx, s.vy);
+
+	    if (v > cx->sneak_v)
+		cost += 2.0 * MIN(sqr(v - cx->sneak_v), 900.0);
+	}
 
 	/* the fight: on the lead early, at the fighting distance */
 	if (cx->has_target && cx->engage) {
@@ -2083,9 +2147,33 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 		    cost -= cx->aim_w * 350.0 * (4 - t);
 	    }
 	    e = (dist - cx->d_pref) / cx->d_pref;
-	    if (e < 0.0)
-		e = 0.0;	/* close is fine: backing off means turning away */
-	    cost += cx->band_w * e * e;
+	    cost += (e < 0.0 ? cx->near_w : cx->band_w) * e * e;
+	    if (!cx->run) {
+		double ux = rx / MAX(dist, 1.0), uy = ry / MAX(dist, 1.0);
+		double wx = s.vx - cx->tvx, wy = s.vy - cx->tvy;
+		double in = wx * ux + wy * uy, orb = (wx * uy - wy * ux) * cx->orb_side;
+		double ok = 5.0 + 0.05 * MAX(dist - cx->d_pref, 0.0);
+
+		/* only our own share: he may rush us, we must not turn away then */
+		in = MIN(in, s.vx * ux + s.vy * uy);
+
+		/* closing faster than we could stop short of him */
+		if (in > ok)
+		    cost += cx->close_w * MIN(sqr(in - ok), 900.0);
+		/* not going around him */
+		if (orb < cx->orb_v && dist < 2.0 * cx->d_pref)
+		    cost += cx->orb_w * MIN(cx->orb_v - orb, 2.0 * cx->orb_v);
+	    }
+	    /* in front of his guns; he turns after us */
+	    if (cx->expo_w > 0.0) {
+		int off, us = Bot_dir_of(-rx, -ry);
+
+		nose = Bot_turn_toward(nose, us, FB_HIS_TURN);
+		off = ABS(Bot_angle_diff(nose, us));
+		if (off < FB_CONE && dist < 800.0)
+		    cost += cx->expo_w * (1.0 - (double)off / FB_CONE)
+			* MIN(1.0, (800.0 - dist) / 500.0);
+	    }
 	    if (dist < cx->d_min)
 		cost += (cx->d_min - dist) * 6.0;
 	}
@@ -2116,7 +2204,7 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 
 	    if (d2 < sqr(hit)) {
 		/* farther ahead he swerves too: only near collisions are sure */
-		cost += cx->ram_cost * (1.0 - 0.5 * t / FB_NEAR_H) * (t >= 3 ? 0.02 : 1.0);
+		cost += cx->ram_cost * (1.0 - 0.5 * t / FB_NEAR_H) * (t >= 3 ? FB_RAM_LATER : 1.0);
 		if (fl && fl->ram_t < 0)
 		    fl->ram_t = t;
 	    } else if (d2 < sqr(may))
@@ -2147,16 +2235,16 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 			 &trx, &try_);
 	    dist = LENGTH(trx - s.x, try_ - s.y);
 	    e = (dist - cx->d_pref) / cx->d_pref;
-	    if (e < 0.0)
-		e = 0.0;	/* close is fine: backing off means turning away */
-	    cost += cx->band_w * 4.0 * e * e;
+	    cost += (e < 0.0 ? cx->near_w : cx->band_w) * 4.0 * e * e;
 	}
 	/* still able to stop (or turn) before the next wall? */
 	if (v > 2.0) {
 	    dneed = v * v / (2.0 * cx->acc) + v * (RES / 2.0) / cx->turn * 0.5;
 	    free = Fb_ray_free(cx, s.x, s.y, s.vx / v, s.vy / v, need + 2.0, dneed + 30.0);
 	    if (free < dneed)
-		cost += (dneed - free) * (v > cx->max_bounce * 0.8 ? 3.0 : 0.6);
+		cost += (dneed - free) * (v > cx->max_bounce * 0.8 ? 3.0 : 0.6)
+		    /* the speed left at the wall, squared */
+		    + cx->bump_w * FB_IMPACT_COST * MIN(2.0 * cx->acc * (dneed - free), v * v);
 	}
     }
     return cost;
@@ -2216,6 +2304,9 @@ static void Fb_ctx_init(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
     cx->engage = false;
     cx->run = false;
     cx->through = false;
+    cx->orb_side = 0;
+    cx->orb_v = cx->orb_w = cx->expo_w = cx->near_w = cx->close_w = 0.0;
+    cx->sneak_v = 0.0;
     cx->run_w = 0.0;
     cx->goal_slack = 0.0;
     cx->vmax = 16.0;
@@ -2264,7 +2355,7 @@ static void Fb_ctx_init(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	if (dist > Fb_shot_range() * 1.1
 	    || ABS(Bot_angle_diff(c->dir, Bot_dir_of(-rx, -ry))) > 12)
 	    continue;
-	w = FB_VSHOT_COST * Fb_opp_respect(e);
+	w = FB_VSHOT_COST * d->gene[G_EVADE] * Fb_opp_respect(e);
 	for (k = 0; k < 3; k++) {
 	    fb_shot_t *sh = &cx->shots[cx->nshots++];
 
@@ -2724,13 +2815,50 @@ static double Fb_outgunned(player_t *pl, fb_data_t *d, player_t *tgt)
     return s;
 }
 
+/* How much of that it takes to fall back. */
+static double Fb_nerve(const fb_data_t *d, double u, bool war)
+{
+    return 0.7 + 1.9 * d->gene[G_AGGR] * (1.0 - 0.5 * u) + (war ? 0.8 : 0.0);
+}
+
+/*
+ * Start or go on with an attack run?  A chance is an enemy looking away
+ * while nobody shoots at us; only some of the chances are taken, more of
+ * them against somebody runs work against.
+ */
+static bool Fb_want_run(player_t *pl, fb_data_t *d, player_t *tgt, double dist)
+{
+    fb_contact_t *c = &d->c[tgt->id];
+    double rx = Bot_wdx(Bot_px(pl->pos.cx) - c->x), ry = Bot_wdy(Bot_px(pl->pos.cy) - c->y);
+    int off = ABS(Bot_angle_diff(c->dir, Bot_dir_of(rx, ry)));
+
+    if (d->mode == FB_RUN) {
+	/* over, or he turned on us on the way in: back to circling */
+	bool passed = d->run_phase == 2 && (dist > 900.0 || FbTick - d->run_since > 40);
+
+	if (d->run_only || (!passed && !(d->run_phase == 1 && off < 12 && dist > 250.0)))
+	    return true;
+	d->run_phase = 0;
+	d->run_next = FbTick + 5 * 12;
+	return false;
+    }
+    if (dist < 300.0)
+	return false;
+    if (d->run_only)
+	return true;
+    if (dist > 900.0 || off < 32 || c->shield || d->danger > 0.5 || FbTick < d->run_next)
+	return false;
+    d->run_next = FbTick + 12;		/* the next chance to decide */
+    return rfrac() < FB_RUN_CHANCE * (1.0 + Fb_run_edge(tgt));
+}
+
 /* Decide what to do this tick. */
 static void Fb_think(player_t *pl, fb_data_t *d, int level)
 {
     double ox = Bot_px(pl->pos.cx), oy = Bot_px(pl->pos.cy), u = Bot_unskill(level);
     player_t *tgt;
     fb_contact_t *c = NULL;
-    double dist = 1e9, near_enemy = 1e9, refuel_lo, thr;
+    double dist = 1e9, near_enemy = 1e9, refuel_lo;
     bool war;
     int i;
 
@@ -2804,9 +2932,13 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 
     /* falling back ends after a while: then attack again */
     if (d->mode == FB_FALLBACK) {
-	if (FbTick < d->fallback_until && tgt != NULL && c->known)
+	unsigned long back = FbTick - d->mode_since;
+
+	/* until it got quieter, not for a fixed time */
+	if (tgt != NULL && c->known && FbTick < d->fallback_until
+	    && (back < 8 || Fb_outgunned(pl, d, tgt) > 0.35 * Fb_nerve(d, u, war)))
 	    return;
-	d->fallback_cool = FbTick + 3 * 12;
+	d->fallback_cool = FbTick + 12;
 	Fb_set_mode(d, FB_ENGAGE);
     }
 
@@ -2818,7 +2950,7 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 	Fb_set_mode(d, FB_SEARCH);
     }
     /* items in view when no fight is on */
-    if (near_enemy > 700.0 && !(war && c && c->known && dist < 900.0)
+    if (near_enemy > 700.0 && !(war && c && c->known && dist < 900.0) 
 	&& Fb_pick_item(pl, d, 600.0)) {
 	Fb_set_mode(d, FB_ITEM);
 	return;
@@ -2843,21 +2975,25 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 	if (d->tac_active && (d->tac_opp != tgt->id || FbTick - d->tac_seen > 10 * 12))
 	    Fb_tactic_done(d, 0.0);
 	if (!d->tac_active) {
-	    d->tac = Fb_choose_tactic(tgt);
+	    d->run_only = Fb_choose_tactic(tgt) == FB_TAC_RUN;
+	    d->tac = d->run_only ? FB_TAC_RUN : FB_TAC_DOGFIGHT;
 	    d->tac_opp = tgt->id;
 	    d->tac_active = true;
 	}
 	d->tac_seen = FbTick;
-	if (d->tac == FB_TAC_RUN && (d->mode == FB_RUN || dist > 350.0)
+	if (Fb_want_run(pl, d, tgt, dist)
 	    && Fb_segment_clear(ox, oy, c->x, c->y, FB_SHIP_R) >= FB_SHIP_R) {
+	    d->tac = FB_TAC_RUN;
 	    Fb_set_mode(d, FB_RUN);
 	    return;
 	}
 	d->run_phase = 0;
+	/* the volley of a run may still hit: it counts for the run */
+	if (d->tac == FB_TAC_RUN && !d->run_only && FbTick + 3 * 12 > d->run_next)
+	    d->tac = FB_TAC_DOGFIGHT;
 	Fb_set_mode(d, FB_ENGAGE);
 	/* outgunned: fall back for a moment, then come back */
-	thr = 0.6 + 1.6 * d->gene[G_AGGR] * (1.0 - 0.5 * u) + (war ? 0.8 : 0.0);
-	if (FbTick >= d->fallback_cool && Fb_outgunned(pl, d, tgt) > thr) {
+	if (FbTick >= d->fallback_cool && Fb_outgunned(pl, d, tgt) > Fb_nerve(d, u, war)) {
 	    d->fallback_until = FbTick
 		+ (unsigned long)(d->gene[G_BACK] * (1.0 + 0.8 * u) * (war ? 0.6 : 1.0));
 	    Fb_set_mode(d, FB_FALLBACK);
@@ -2877,7 +3013,7 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
  */
 static void Fb_run_goal(player_t *pl, fb_data_t *d, fb_ctx_t *cx)
 {
-    double rx = cx->tx, ry = cx->ty, dist = LENGTH(rx, ry), ux, uy, px, py, off = 120.0;
+    double rx = cx->tx, ry = cx->ty, dist = LENGTH(rx, ry), ux, uy, px, py, off = 150.0;
 
     if (d->run_phase == 2
 	&& (dist > 900.0 || FbTick - d->run_since > 40))
@@ -2936,6 +3072,52 @@ static void Fb_run_goal(player_t *pl, fb_data_t *d, fb_ctx_t *cx)
 	cx->aim_w *= 0.15;
 }
 
+/*
+ * Circle the target: pick the way round and set the terms of the planning
+ * that keep the bot on its way around him.
+ */
+static void Fb_orbit(fb_data_t *d, fb_ctx_t *cx)
+{
+    double dist = MAX(LENGTH(cx->tx, cx->ty), 1.0), score[2];
+    double ux = cx->tx / dist, uy = cx->ty / dist, rvx, rvy;
+    int k, nose, want, other;
+
+    rvx = cx->s0.vx - cx->tvx;
+    rvy = cx->s0.vy - cx->tvy;
+    nose = Bot_angle_diff(cx->tdir, Bot_dir_of(-cx->tx, -cx->ty));
+    for (k = 0; k < 2; k++) {
+	int side = k ? 1 : -1;
+	double px = uy * side, py = -ux * side;
+
+	score[k] = Fb_ray_free(cx, 0.0, 0.0, px, py, cx->ship_r, 300.0);
+	score[k] += 6.0 * MAX(-25.0, MIN(25.0, rvx * px + rvy * py));
+	/* away from where his nose points: he has to turn farther */
+	if (ABS(nose) < 40)
+	    score[k] += (nose > 0) == (side > 0) ? 60.0 : 0.0;
+    }
+    want = score[1] > score[0] ? 1 : -1;
+    /* keep the way round for a while, unless it leads into a wall */
+    other = d->orb_side > 0 ? 0 : 1;
+    if (d->orb_side == 0 || d->orb_opp != d->target_id)
+	;
+    else if (FbTick >= d->orb_until)
+	want = rfrac() < 0.5 ? want : -d->orb_side;	/* now and then, unforeseen */
+    else if (FbTick - d->orb_since < 10 || score[other] < score[1 - other] + 200.0)
+	want = d->orb_side;
+    if (want != d->orb_side || d->orb_opp != d->target_id || FbTick >= d->orb_until) {
+	d->orb_side = want;
+	d->orb_opp = d->target_id;
+	d->orb_since = FbTick;
+	d->orb_until = FbTick + 24 + (unsigned long)(rfrac() * 60.0);
+    }
+    cx->orb_side = d->orb_side;
+    cx->orb_v = FB_ORBIT_V;
+    cx->orb_w = FB_ORBIT_COST;
+    cx->near_w = FB_NEAR_COST;
+    cx->close_w = FB_CLOSING_COST;
+    cx->expo_w = FB_EXPOSED_COST * d->gene[G_EVADE];
+}
+
 /* Fill in goal and combat terms of the planning context. */
 static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 {
@@ -2967,6 +3149,7 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	cx->ty = Bot_wdy(c->y - cx->oy);
 	cx->tvx = c->vx;
 	cx->tvy = c->vy;
+	cx->tdir = c->dir;
 	cx->tax = c->seen ? c->ax * k : 0.0;
 	cx->tay = c->seen ? c->ay * k : 0.0;
 	cx->d_pref = Fb_fight_dist(d, tgt);
@@ -2981,6 +3164,17 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	    break;
 	cx->engage = true;
 	cx->vmax = 12.0;
+	Fb_orbit(d, cx);
+	{
+	    double off = c->seen ? ABS(Bot_angle_diff(c->dir, Bot_dir_of(-cx->tx, -cx->ty))) : 64.0;
+
+	    /*
+	     * Nose to nose is his chance as much as ours: aim more when he
+	     * looks elsewhere.  Do not close in on him then: measured, that
+	     * loses duels.
+	     */
+	    cx->aim_w *= 2.0 + MIN(off / 40.0, 1.0);
+	}
 	if (!Fb_line_free(cx->ox, cx->oy, gx, gy)) {
 	    fd = Fb_goal_field(gx, gy, 24, cx->ox, cx->oy);
 	    cx->goal_slack = cx->d_pref;
@@ -2995,12 +3189,17 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	if (!goal)
 	    break;
 	cx->engage = true;
+	Fb_orbit(d, cx);
 	cx->d_pref *= 2.3;
-	cx->aim_w *= 0.4;
 	cx->band_w = 30.0;
+	cx->near_w = 0.0;
 	cx->vmax = 18.0;
 	break;
     case FB_HUNT:
+	if (goal && FbTick - c->last_seen < 60 && Bot_dist(cx->ox, cx->oy, gx, gy) < FB_SNEAK_DIST) {
+	    cx->sneak_v = FB_SNEAK_V;
+	    cx->vmax = MIN(cx->vmax, cx->sneak_v);
+	}
 	/* in sight and not far: straight there, no way to work out */
 	if (goal && !(Bot_dist(cx->ox, cx->oy, gx, gy) < 1200.0
 		      && Fb_segment_clear(cx->ox, cx->oy, gx, gy, FB_SHIP_R) >= FB_SHIP_R)) {
@@ -3057,11 +3256,17 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 		    cx->worm_ok = i;
 	}
     } else if (!cx->point && cx->has_target && !cx->engage) {
-	cx->carx = cx->tx;
-	cx->cary = cx->ty;
+	double dist = MAX(LENGTH(cx->tx, cx->ty), 1.0), off = 0.7 * cx->d_pref;
+
+	/* not head on: aim beside him, on the way into the circle */
+	Fb_orbit(d, cx);
+	cx->carx = cx->tx + cx->ty / dist * cx->orb_side * off;
+	cx->cary = cx->ty - cx->tx / dist * cx->orb_side * off;
 	cx->have_car = true;
     }
     cx->vlim = options.maxUnshieldedWallBounceSpeed * 0.6;
+    /* got stuck: rather bump into walls than stay there */
+    cx->bump_w = FbTick < d->unstick_until ? 0.0 : 1.0;
     /* heat seekers follow the engine: coast */
     if (d->heat_dist < 500.0)
 	cx->thrust_cost += 300.0;
@@ -3112,6 +3317,9 @@ static bool Fb_fire(player_t *pl, fb_data_t *d, int level, bool may_drop_shield)
     double tol = MAX(FB_SHIP_R + 3.0 - 6.0 * u, 7.0), life = options.shotLife * 0.95;
     int dirs[16], ndirs = 0, i, g, spread = MODS_SPREAD_MAX - Mods_get(pl->mods, ModsSpread);
     bool spare = pl->shots < options.maxPlayerShots / 2;
+    /* more shots than are ever in the air, and the fuel for them */
+    bool rich = options.maxPlayerShots >= FB_RICH_SHOTS
+	&& pl->fuel.sum > Fb_fuel_ref(pl) * 0.3;
 
     if (!BIT(pl->have, HAS_SHOT) || !Can_shoot_normal_shot(pl)
 	|| Player_is_phasing(pl) || pl->shots >= options.maxPlayerShots
@@ -3182,11 +3390,16 @@ static bool Fb_fire(player_t *pl, fb_data_t *d, int level, bool may_drop_shield)
 		/* cover his ways to dodge */
 		double tc = MIN(tof, 8.0), reach = 0.5 * 1.5 * tc * tc;
 
-		extra = MIN(reach, 120.0) * 0.25 * d->gene[G_SPREAD];
+		extra = MIN(reach, 120.0) * (rich ? 2.5 : 0.25) * d->gene[G_SPREAD];
 	    }
 	    if (c->radar)
 		extra = 0.0;
-	    if (miss > tol + extra)
+	    /* shots to waste: keep him busy when he is about in front of us */
+	    if (miss > tol + extra
+		&& !(rich && is_tgt && g == 0 && !BIT(pl->used, HAS_SHIELD)
+		     && LENGTH(rx, ry) < 500.0
+		     && ABS(Bot_angle_diff(dirs[0], Bot_dir_of(rx + wvx * tof, ry + wvy * tof)))
+			<= FB_SPRAY))
 		continue;
 	    Fb_target_at(rx, ry, c->vx, c->vy, ax, ay, tof, &hx, &hy);
 	    if (!Fb_line_free(ox, oy, ox + hx, oy + hy))

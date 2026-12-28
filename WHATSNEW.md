@@ -6,6 +6,8 @@
 - Server / Client: Spectator mode - watch games live
 - Client: Alternative modern panel layout
 - Smartbot: Retared the fightbots a bit (no attack via radar anymore...)
+- Smartbot: Fightbots fight more carefully: they circle their enemy at a distance instead of rushing in
+- Smartbot: Fightbots crash into walls much less and fire more on maps with plenty of shots
 
 
 ## 5.1.1 (2026-12-12)

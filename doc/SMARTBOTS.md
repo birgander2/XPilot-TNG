@@ -443,7 +443,7 @@ The map analysis takes a fraction of a second. On *Grand Prix* at its normal spe
 
 ## Fight Bots (`fight` driver)
 
-The `fight` driver (`src/server/fightbot.c`) is a robot type made for deathmatch and dogfight maps such as *New Dark Hell* (`ndh`) or *The Killing Field* (`killing`). Smart robots use it on every map without a team ball game and without a race when `smartBotType` is `auto` or `fightbot`. It hunts the enemies fast, goes into the dogfight aggressively, and only ever falls back for a moment to attack again. Names and the `S` marker are shared with the other smart robots; the skill level is `smartRobotLevel` like for the other smart robots.
+The `fight` driver (`src/server/fightbot.c`) is a robot type made for deathmatch and dogfight maps such as *New Dark Hell* (`ndh`) or *The Killing Field* (`killing`). Smart robots use it on every map without a team ball game and without a race when `smartBotType` is `auto` or `fightbot`. It hunts the enemies, approaches them with care, circles them in a dogfight instead of rushing in, and falls back when it gets too hot. Names and the `S` marker are shared with the other smart robots; the skill level is `smartRobotLevel` like for the other smart robots.
 
 ### What it knows (fairness)
 
@@ -464,33 +464,51 @@ Each tick the fightbot simulates about 50–100 candidate manoeuvres 18 ticks ah
 
 - dodging shots in view, along their real way: they fall in gravity (`shotsGravity`) and bounce off walls (`shotsWallBounce`, own shots included: they can come back or be overtaken);
 - virtual shots of enemies pointing at the fightbot;
-- collisions: deadly (`allowPlayerCrashes`) only within the next ticks, because the other ship swerves too; with `allowPlayerBounces` a ram is only a bump, and the fightbot stays close instead of turning away to keep distance;
-- pointing at the lead of the target soon, with a large reward for every tick in which a shot would hit; the distance cost only grows when the fightbot is too far away, never when too close: backing off means turning away, which is how most fightbots died;
-- walls, the fuel a tick of thrust burns (more when fuel is short) and speed beyond a margin below the deadly wall speed.
+- collisions: deadly (`allowPlayerCrashes`), counted in full only within the next ticks, because the other ship swerves too; with `allowPlayerBounces` a ram is only a bump;
+- its own approach: closing in faster than about 5 px/tick (more when farther away) costs. An enemy rushing the fightbot does not count, or it would turn away from him;
+- circling: speed across the line to the target (12 px/tick) in one direction. Which way round depends on its drift, free space and the enemy's heading, and changes at irregular times;
+- standing in front of the enemy's guns, assuming that he turns after the fightbot;
+- pointing at the lead of the target soon, with a large reward for every tick in which a shot would hit, larger when he looks elsewhere. Aiming stays the strongest term: weights that aimed less to dodge more died more often;
+- the fighting distance, too far as well as (weaker) too close;
+- walls: brushing one is cheap, hitting it costs with the square of the speed straight into it, also when the impact is still ahead at the end of the simulation; not for a few seconds after the bot got stuck, and a wormhole on the way ends the simulation;
+- the fuel a tick of thrust burns (more when fuel is short) and speed beyond a margin below the deadly wall speed.
 
-Most kills in a dogfight happen at about 70 px, with shots that cannot be dodged once fired. What decides is being on the target first and not being where the enemy is about to shoot.
+Most kills in a dogfight happen at 70 to 100 px, with shots that cannot be dodged once fired. In the 15 ticks before their death fightbots used to accelerate straight at the enemy from about 500 px; the limits on the approach are there to prevent that. Hunting an enemy known to be within 900 px, the fightbot slows down to about 12 px/tick, so it does not come around a corner at full speed.
 
 ### Tactics
 
 - **Fight:** the target is the closest known enemy, attackers first. Fresh spawn shields are left alone for a moment; the fightbot keeps its own start shield until its first good shot.
-- **Attack run:** high speed past the enemy offset to one side, a volley across the way as it passes (the shots carry the ship's speed and form a line the enemy must cross), then extending and coming again. Which of fight and attack run is used against an opponent is learned (see below).
-- **Falling back:** under heavy fire, against several attackers or a much wider fan of shots, the fightbot gains room for a moment and then attacks again.
+- **Attack run:** high speed past the enemy offset to one side, a volley across the way as it passes (the shots carry the ship's speed and form a line the enemy must cross). It is an option within the fight: when the enemy looks away, the way is free and nobody shoots at the fightbot, it takes about one chance in five, more or less depending on how runs went against that opponent. It breaks off when the enemy turns on it and goes back to circling afterwards. Fights with attack runs alone are rare and only against opponents they clearly work against.
+- **Falling back:** under heavy fire, against several attackers or a much wider fan of shots, the fightbot gains room until it gets quieter (at most for the time of its fallback gene) and then attacks again.
 - **Refuel** when the fuel is low compared with what it started with and nobody is near (with an empty tank also when someone is); **fetch items** in view that the ship needs and can reach on a straight way, flying through them; one not reached within a few seconds is left alone for a while.
 - **Never idle:** with no enemy known it searches actively (where one was last seen, bases, fuel stations, open places). A fightbot that has not moved for three seconds without a fight in sight looks elsewhere; one that thrusts against a wall without moving turns to the most open way. Stuck for good (some maps put bases inside walls) or out of fuel with no station in reach, it self-destructs and starts over.
 - **Reprogrammed** by an ECM (`ecmsReprogramRobots`), or at war after a kill, it goes for that enemy only and searches him where he was last seen, then at bases and fuel stations.
 
 ### Firing and items
 
-It fires when a shot of any gun (wide angle and rear guns included) would hit an enemy on his predicted course and the line is free, and at the target also shots that cover the ways he can dodge while shots are to spare. Items are used when they help: smart missiles, heat seekers (at thrusting targets) and torpedoes, mines for a pursuer, laser pulses on the lead, ECM against homing missiles, mines and enemies in reach (a robot in reach is reprogrammed to go after somebody else), cloak while hunting, deflector under fire, emergency shield, phasing or hyperjump against a hit the plan cannot avoid, transporter, tank decoys against heat seekers, emergency thrust for long ways, pressor beam against rams.
+It fires when a shot of any gun (wide angle and rear guns included) would hit an enemy on his predicted course and the line is free, and at the target also shots that cover the ways he can dodge while shots are to spare. Where shots are plenty (`maxPlayerShots` of 40 or more) and the fuel is not low, it covers much more and also fires at a target within 500 px that is up to about 22° off its nose, to keep him busy. Items are used when they help: smart missiles, heat seekers (at thrusting targets) and torpedoes, mines for a pursuer, laser pulses on the lead, ECM against homing missiles, mines and enemies in reach (a robot in reach is reprogrammed to go after somebody else), cloak while hunting, deflector under fire, emergency shield, phasing or hyperjump against a hit the plan cannot avoid, transporter, tank decoys against heat seekers, emergency thrust for long ways, pressor beam against rams.
 
 ### Learning
 
-- **Per opponent, for the session** (shared by all fightbots): which motion model predicts his flight best (constant speed or with his acceleration), measured by comparing predictions with where he went, used for the lead; how dangerous he has been; and which tactic, fight or attack run, went best against him (a bandit with some exploration).
-- **Per map, kept on disk:** six genes (fighting distance, aggression, weights of evasion, aim and covering shots, how long to fall back) adapt with an evolution strategy: every life tries genes a little off the mean (mirrored every second life), rewarded with kills minus the death. They are stored in `$XDG_DATA_HOME/xpilot-tng/fightbot/<map name>.txt` (default `~/.local/share/...`). In measurements learning raised the duel kill/death ratio on *The Killing Field* from 2.4 to 3.2 within a few minutes.
+- **Per opponent, for the session** (shared by all fightbots): which motion model predicts his flight best (constant speed or with his acceleration), measured by comparing predictions with where he went, used for the lead; how dangerous he has been; and how attack runs went against him compared with circling.
+- **Per map, kept on disk:** six genes (fighting distance, aggression, weights of evasion, aim and covering shots, how long to fall back at most) adapt with an evolution strategy: every life tries genes a little off the mean (mirrored every second life), rewarded with kills minus the death. They are stored in `$XDG_DATA_HOME/xpilot-tng/fightbot/<map name>.txt` (default `~/.local/share/...`). Files of older versions are ignored and replaced. In measurements with an older version learning raised the duel kill/death ratio on *The Killing Field* from 2.4 to 3.2 within a few minutes.
 
 ### Measured results
 
-Headless tournaments at five times the normal speed, level 100 against ball bots at level 100 (`smartRobotLevel`), 10–16 runs of about 10 minutes of game time each. Kill/death ratios:
+Six fightbots among themselves, level 100, 12 runs of about 4 minutes of game time, compared with the version before the circling dogfight:
+
+| Per bot and minute | *New Dark Hell* before | now | *The Killing Field* before | now |
+| :--- | :---: | :---: | :---: | :---: |
+| Deaths | 3.8 | 2.8 | 6.8 | 4.6 |
+| Deaths by collision | 0.45 | 0.28 | 0 | 0 |
+| Mean speed (px/tick) | 25 | 20 | 28 | 22 |
+| Mean distance to an enemy within 700 px | 300 | 358 | 319 | 373 |
+
+Hard impacts (more than 20 px/tick straight into a wall) went down later from 5.8 to 1.2 per bot and minute on *New Dark Hell* and from 6.9 to 1.0 on *The Killing Field*, with the same kill/death ratio.
+
+The new style is safer, not stronger: in duels it is on a par with the old one, and against ball bots it dies about a quarter less often but also makes 15 % (*New Dark Hell*) to 35 % (*The Killing Field*) fewer kills.
+
+The table below was measured with the older version. Headless tournaments at five times the normal speed, level 100 against ball bots at level 100 (`smartRobotLevel`), 10–16 runs of about 10 minutes of game time each. Kill/death ratios:
 
 | Map | Duel fightbot vs. ball bot | Remarks |
 | :--- | :---: | :--- |
@@ -520,7 +538,7 @@ Below level 100 the bot reacts later and makes more mistakes. The effects grow w
 | Noise on plan costs (500 · u) | 500 | 310 | 190 | 0 |
 | Opponent motion models | no | yes | yes | yes |
 
-Lower levels also reconsider their target less often and fall back more readily. Measured on *The Killing Field* against ball bots at level 100, the duel kill/death ratio is 2.4 at level 100, 0.9 at level 75, 0.4 at level 50 and 0.2 at level 25.
+Lower levels also reconsider their target less often and fall back more readily. Measured with the older version on *The Killing Field* against ball bots at level 100, the duel kill/death ratio is 2.4 at level 100, 0.9 at level 75, 0.4 at level 50 and 0.2 at level 25.
 
 ### CPU usage
 
