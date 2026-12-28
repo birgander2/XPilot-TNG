@@ -118,6 +118,11 @@
 #define FB_LEARN_SUBDIR		"xpilot-tng/fightbot"
 #define FB_LEARN_VERSION	3
 #define FB_SAVE_TICKS		(300 * 12)
+#define FB_BLOCK_TICKS		8	/* a wall in between this long: go around it */
+#define FB_STAY_TICKS		(4 * 12)	/* no way around in this time: give up */
+#define FB_STAY_DIST		100.0	/* px, less than this is not getting anywhere */
+#define FB_TIGHT		20.0	/* px of clearance, less is a tight place ... */
+#define FB_TIGHT_V		7.0	/* ... to get out of at this speed (px/tick) */
 
 #ifndef FB_DEBUG
 #define FB_DEBUG 0
@@ -239,6 +244,10 @@ typedef struct {
     double	item_ban_x, item_ban_y;	/* an item we did not get to */
     unsigned long item_ban_until;
     unsigned long still_ticks;		/* ticks without moving */
+    unsigned long block_ticks;		/* ticks with a wall between us and the target */
+    unsigned long stay_since;		/* around the same place, no enemy in line, since ... */
+    double stay_x, stay_y;
+    unsigned long go_until;		/* just go, no weighing up, until ... */
     unsigned long unstick_until;	/* searching elsewhere after standing */
     int		push_ticks;		/* thrusting without moving */
     int		frozen_ticks;		/* the same, escapes included */
@@ -2422,6 +2431,21 @@ static fb_flags_t Fb_fly(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	}
     }
 
+    /*
+     * Got stuck: waiting a bit before going may look best every tick anew,
+     * so do not weigh it up, just go the way unless something hits us.
+     */
+    if (FbTick < d->go_until && cx->have_car) {
+	cand[0].len = 0;
+	if (Fb_rollout(cx, &cand[0], &rec, &fl) < 1e6 && fl.shot_t < 0 && fl.ram_t < 0) {
+	    d->plan_len = 0;
+	    fl.valid = true;
+	    fl.dir = rec.dir[0];
+	    fl.thrust = rec.thr[0];
+	    return fl;
+	}
+    }
+
     nheads = level >= 50 ? 16 : 12;
     /*
      * Two ticks in three, with no shot close, the last plan only gets
@@ -2912,7 +2936,7 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
     player_t *tgt;
     fb_contact_t *c = NULL;
     double dist = 1e9, near_enemy = 1e9, refuel_lo;
-    bool war;
+    bool war, line = false;
     int i;
 
     Fb_pick_target(pl, d, level);
@@ -2920,9 +2944,15 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
     war = d->war_id != NO_ID && tgt != NULL && tgt->id == d->war_id;
     if (tgt) {
 	c = &d->c[tgt->id];
-	if (c->known)
+	if (c->known) {
 	    dist = Bot_dist(ox, oy, c->x, c->y);
+	    line = Fb_line_free(ox, oy, c->x, c->y);
+	}
     }
+    if (line || tgt == NULL || !c->known)
+	d->block_ticks = 0;
+    else
+	d->block_ticks++;
     for (i = 0; i < NumPlayers; i++) {
 	player_t *e = Player_by_index(i);
 
@@ -2938,8 +2968,18 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 	d->still_ticks++;
     else
 	d->still_ticks = 0;
-    if (d->still_ticks > 3 * 12
-	&& !(tgt && c->seen && Fb_line_free(ox, oy, c->x, c->y))) {
+    /* hovering around the same place is standing around, too */
+    if (line || d->mode == FB_REFUEL
+	|| Bot_dist(ox, oy, d->stay_x, d->stay_y) > FB_STAY_DIST) {
+	d->stay_since = FbTick;
+	d->stay_x = ox;
+	d->stay_y = oy;
+    }
+    /* in a tight place: do not wait for a better moment to leave it */
+    if (FbTick - d->stay_since > 12 && Fb_ship_clear(ox, oy) < FB_TIGHT)
+	d->go_until = FbTick + 3 * 12;
+    if ((d->still_ticks > 3 * 12 || FbTick - d->stay_since > FB_STAY_TICKS)
+	&& !(tgt && c->seen && line)) {
 	if (d->mode == FB_ITEM) {
 	    d->item_ban_x = d->item_x;
 	    d->item_ban_y = d->item_y;
@@ -2947,15 +2987,15 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 	}
 	d->run_phase = 0;
 	d->search_valid = false;
-	d->unstick_until = FbTick + 5 * 12;
+	d->unstick_until = d->go_until = FbTick + 5 * 12;
 	Fb_pick_search(pl, d);
 	d->still_ticks = 0;
+	d->stay_since = FbTick;
 	FB_LOG("[fightbot] %s was standing in %s: off to search\n", pl->name,
 	       fb_mode_name[d->mode]);
 	Fb_set_mode(d, FB_SEARCH);
     }
-    if (FbTick < d->unstick_until && d->search_valid
-	&& !(tgt && c->seen && Fb_line_free(ox, oy, c->x, c->y))) {
+    if (FbTick < d->unstick_until && d->search_valid && !(tgt && c->seen && line)) {
 	Fb_set_mode(d, FB_SEARCH);
 	return;
     }
@@ -3020,8 +3060,11 @@ static void Fb_think(player_t *pl, fb_data_t *d, int level)
 	return;
     }
     d->search_valid = false;
-    if (c->seen
-	&& (dist < 500.0 || Fb_line_free(ox, oy, c->x, c->y))) {
+    /*
+     * A pillar in between for a moment is part of the fight; with a wall in
+     * between there is none: hunt him on the way around it.
+     */
+    if (c->seen && (line || (dist < 500.0 && d->block_ticks < FB_BLOCK_TICKS))) {
 	if (d->mode != FB_ENGAGE && d->mode != FB_RUN)
 	    FB_LOG("[fightbot] %s engages %s at %.0f px\n", pl->name, tgt->name, dist);
 	/* a new fight: pick the tactic against him */
@@ -3257,7 +3300,9 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	if (goal && !(Bot_dist(cx->ox, cx->oy, gx, gy) < 1200.0
 		      && Fb_segment_clear(cx->ox, cx->oy, gx, gy, FB_SHIP_R) >= FB_SHIP_R)) {
 	    fd = Fb_goal_field(gx, gy, 24, cx->ox, cx->oy);
-	    cx->goal_slack = cx->has_target ? cx->d_pref * 0.8 : 0.0;
+	    /* all the way until the line is free, near him or not */
+	    cx->goal_slack = cx->has_target && Fb_line_free(cx->ox, cx->oy, gx, gy)
+		? cx->d_pref * 0.8 : 0.0;
 	    cx->run_w = 1.5 / FB_H;
 	}
 	break;
@@ -3304,6 +3349,9 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	    cx->carx = Bot_wdx(rx - cx->ox);
 	    cx->cary = Bot_wdy(ry - cx->oy);
 	    cx->have_car = true;
+	    if (FbTick < d->go_until
+		&& MIN(cx->clear0, Fb_ship_clear(rx, ry)) < FB_TIGHT)
+		cx->vmax = MIN(cx->vmax, FB_TIGHT_V);
 	    for (i = 0; i < NumWorm; i++)
 		if (WormX[i] == rx && WormY[i] == ry)
 		    cx->worm_ok = i;
@@ -3731,9 +3779,10 @@ static void Robot_fight_go_home(player_t *pl)
     d->search_valid = false;
     d->fallback_until = d->fallback_cool = 0;
     d->last_killer = NO_ID;
-    d->still_ticks = 0;
+    d->still_ticks = d->block_ticks = 0;
+    d->stay_since = FbTick;
     d->push_ticks = d->frozen_ticks = 0;
-    d->unstick_until = d->escape_until = 0;
+    d->unstick_until = d->escape_until = d->go_until = 0;
     d->run_phase = 0;
     d->main_id = NO_ID;
     d->defending = false;
