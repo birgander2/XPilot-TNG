@@ -57,11 +57,15 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         add_link_options(-fstack-protector-strong
                          -Wl,--dynamicbase,--nxcompat,--high-entropy-va)
     elseif(HARDENING)
-        add_compile_options(-fstack-protector-strong -fstack-clash-protection
-                            -fno-strict-overflow -fPIE
-                            $<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE>
-                            $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=3>)
-        add_link_options(-pie -Wl,-z,relro,-z,now)
+        # Portable across GCC/Clang, including Apple Clang
+        add_compile_options(-fstack-protector-strong -fno-strict-overflow -fPIE)
+        if(NOT APPLE)
+            # Not for macOS: Apple's ld does not know the -z flags
+            add_compile_options(-fstack-clash-protection
+                                $<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE>
+                                $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=3>)
+            add_link_options(-pie -Wl,-z,relro,-z,now)
+        endif()
     endif()
 endif()
 

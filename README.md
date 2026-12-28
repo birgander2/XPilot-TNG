@@ -56,6 +56,16 @@ To build XPilot TNG, all you need is a modern C compiler and a handful of standa
   - `expat` (for XML maps and configurations)
   - `opus` (optional, for voice chat; without it the client builds without voice, or let CMake fetch it with `-DFETCH_OPUS=ON`)
 
+### macOS (Homebrew)
+```bash
+brew install cmake ninja sdl3 sdl3_ttf opus zlib expat
+```
+`expat` is keg-only in Homebrew, so point CMake and pkg-config at it before configuring:
+```bash
+export PKG_CONFIG_PATH="$(brew --prefix)/opt/expat/lib/pkgconfig"
+export CMAKE_PREFIX_PATH="$(brew --prefix)/opt/expat"
+```
+The SDL3 client opens a native macOS window (Cocoa); XQuartz/X11 is not required.
 
 ---
 
@@ -77,6 +87,12 @@ cmake -B build
 cmake --build build -j$(nproc)
 ```
 *(Tip: If you have Ninja installed, you can pass `-G Ninja` for even faster builds).*
+
+### macOS
+```bash
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j"$(sysctl -n hw.ncpu)"   # note: nproc does not exist on macOS
+```
 
 All binaries end up in `build/`; only the launcher is symlinked into the project root as `./xpilot-tng`.
 
@@ -183,9 +199,10 @@ For enthusiasts, historians, and retro space aces seeking original archives, rep
 - 💬 [**rec.games.computer.xpilot (Usenet Newsgroup)**](https://groups.google.com/g/rec.games.computer.xpilot) — Decades of Usenet discussions, server announcements, and tactics from the 1990s and 2000s.
 
 ### 🚀 Modern Spin-Offs & AI Research
-- 🌐 [**WPilot (HTML5 Web Remake)**](https://github.com/jfd/wpilot) — The open-source browser remake using HTML5 Canvas and WebSockets inspired directly by XPilot.
 - ♾️ [**XPilot Infinity**](https://github.com/kekyo/xpilot-infinity) — Another fork of XPilot NG modernized for current systems, with SDL3/OpenGL graphics, sound, and TCP/WebSocket transports.
+- 📱 [**XPilot iPhone**](https://7b5labs.com/xpilotiphone) — A port of the XPilot client for the Apple iPhone and iPod Touch.
 - 🧠 [**XPilot-AI**](https://github.com/mit-ll/xpilot-ai) — MIT Lincoln Laboratory's autonomous AI agent research and competition platform built on XPilot.
+- 🌐 [**WPilot (HTML5 Web Remake)**](https://github.com/jfd/wpilot) — The open-source browser remake using HTML5 Canvas and WebSockets inspired directly by XPilot.
 
 ---
 
