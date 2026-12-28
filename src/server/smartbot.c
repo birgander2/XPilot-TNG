@@ -2381,6 +2381,19 @@ static void Smart_fly_with_ball(player_t *pl, ballobject_t *ball, clpos_t target
  * Desired Velocity Vector Flight Controller (PD Thrust & Direction)
  * ========================================================================= */
 
+/*
+ * Thrust only when the nose is this close to the wanted direction.  Thrust
+ * across it turns the velocity error further away while the ship still turns,
+ * and the ship spins chasing it.
+ */
+#define FLY_THRUST_TOL	(RES / 12)
+/*
+ * Velocity error (px/tick) not worth a turn: about one tick of thrust, and
+ * its direction is mostly noise.  Finer while approaching a fuel station.
+ */
+#define FLY_DEADBAND		5.0
+#define FLY_DEADBAND_REFUEL	1.2
+
 static void Smart_fly_towards(player_t *pl, clpos_t target_pos, double desired_speed,
 			      vector_t repulse_vec, int *aim_override_dir)
 {
@@ -2437,7 +2450,8 @@ static void Smart_fly_towards(player_t *pl, clpos_t target_pos, double desired_s
 	    CLR_BIT(pl->used, HAS_SHOT | HAS_LASER);
 	    Smart_steer_to_dir(pl, thrust_dir);
 	    pl->power = MAX_PLAYER_POWER;
-	    Thrust(pl, err_mag > 1.5);
+	    Thrust(pl, err_mag > 1.5
+		   && Smart_dir_error(thrust_dir, pl->dir) <= FLY_THRUST_TOL);
 	} else {
 	    int delta_thrust = MOD2(thrust_dir - *aim_override_dir, RES);
 	    Smart_steer_to_dir(pl, *aim_override_dir);
@@ -2448,12 +2462,17 @@ static void Smart_fly_towards(player_t *pl, clpos_t target_pos, double desired_s
 		Thrust(pl, false);
 	}
     } else {
-	Smart_steer_to_dir(pl, thrust_dir);
-	if (err_mag > 1.2) {
-	    int delta = MOD2(thrust_dir - pl->dir, RES);
+	double deadband = BIT(pl->used, USES_REFUEL) ? FLY_DEADBAND_REFUEL : FLY_DEADBAND;
+
+	if (must_brake || err_mag > deadband) {
+	    Smart_steer_to_dir(pl, thrust_dir);
 	    pl->power = (err_mag > 5.0 || must_brake) ? MAX_PLAYER_POWER : (MAX_PLAYER_POWER * 0.75);
-	    Thrust(pl, (delta < RES / 4 || delta > 3 * RES / 4));
+	    Thrust(pl, err_mag > 1.2
+		   && Smart_dir_error(thrust_dir, pl->dir) <= FLY_THRUST_TOL);
 	} else {
+	    /* good enough: coast, nose forward unless aiming */
+	    if (aim_override_dir == NULL)
+		Smart_steer_to_dir(pl, MOD2((int)(findDir(des_vx, des_vy) + 0.5), RES));
 	    Thrust(pl, false);
 	}
     }
@@ -4381,7 +4400,7 @@ static void Smart_war_search(player_t *pl, player_t *war, vector_t repulse_vec,
 	my_data->war_search++;	/* not here: look further next tick */
 
     wp = Smart_find_next_waypoint(pl, goal);
-    Smart_fly_towards(pl, wp, 22.0, repulse_vec, aim_dir);
+    Smart_fly_towards(pl, wp, 30.0, repulse_vec, aim_dir);
 }
 
 static void Robot_smart_play(player_t *pl)
@@ -4619,12 +4638,12 @@ static void Robot_smart_play(player_t *pl)
 	if (war_seen) {
 	    Smart_attack_move(pl, war, war_dist, war_los,
 			      my_data->genes.preferred_combat_dist * BLOCK_SZ * 0.5,
-			      24.0, 20.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+			      32.0, 20.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
 	    return;
 	}
 	if (best_item_i >= 0) {
 	    clpos_t wp = Smart_find_next_waypoint(pl, Obj[best_item_i]->pos);
-	    Smart_fly_towards(pl, wp, 18.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+	    Smart_fly_towards(pl, wp, 24.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
 	    return;
 	}
 	Smart_war_search(pl, war, repulse_vec, has_aim_dir ? &aim_dir : NULL);
@@ -4658,7 +4677,7 @@ static void Robot_smart_play(player_t *pl)
 	    || !best_enemy_los
 	    || best_item_score > 2.0 * my_data->genes.aggression_bias)) {
 	clpos_t wp = Smart_find_next_waypoint(pl, Obj[best_item_i]->pos);
-	Smart_fly_towards(pl, wp, 18.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+	Smart_fly_towards(pl, wp, 24.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
 	return;
     }
 
@@ -4676,7 +4695,7 @@ static void Robot_smart_play(player_t *pl)
 	    pref_dist = 3.0 * BLOCK_SZ;
 
 	Smart_attack_move(pl, best_enemy, best_enemy_dist, best_enemy_los, pref_dist,
-			  20.0, 16.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
+			  27.0, 16.0, repulse_vec, has_aim_dir ? &aim_dir : NULL);
 	return;
     }
 
@@ -4691,6 +4710,6 @@ static void Robot_smart_play(player_t *pl)
     }
     {
 	clpos_t wp = Smart_find_next_waypoint(pl, my_data->patrol_pos);
-	Smart_fly_towards(pl, wp, 18.0, repulse_vec, NULL);
+	Smart_fly_towards(pl, wp, 24.0, repulse_vec, NULL);
     }
 }
