@@ -108,9 +108,6 @@ int main(int argc, char **argv)
 
     init_error(argv[0]);
 
-    /*seedMT((unsigned)time(NULL) * Get_process_id());*/
-    /* Removed seeding random number generator because of server recordings. */
-
     Groups_init();
 
     /* Make trigonometric tables */
@@ -120,6 +117,13 @@ int main(int argc, char **argv)
 	exit(1);
 
     Init_recording();
+    /*
+     * Server recordings must replay the same, so they keep the fixed default
+     * seed.  So do test runs, which set their own later (Robot_print_stats).
+     */
+    if (!record && !playback && getenv("XPILOT_BOT_SEED") == NULL)
+	seedMT(((unsigned)time(NULL) * 2654435761u) ^ (unsigned)Get_process_id());
+
     /* Lock the server into memory */
     plock_server(options.pLockServer);
 

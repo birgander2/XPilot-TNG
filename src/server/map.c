@@ -645,9 +645,9 @@ static void Pick_random_robot_team(void)
     if (n == 0)
 	return;
     /*
-     * The game RNG is never seeded (server recordings must replay the
-     * same), so rfrac() would give the same team on every start. Use the
-     * clock instead, except while recording or playing back.
+     * The game RNG is only seeded after the map is set up, and never for
+     * server recordings, so rfrac() could give the same team on every start.
+     * Use the clock instead, except while recording or playing back.
      */
     if (record || playback)
 	options.robotTeam = teams[(int)(rfrac() * n) % n];
