@@ -3899,7 +3899,7 @@ static int Robot_fight_war_on_player(player_t *pl)
     return Fb_data(pl)->war_id;
 }
 
-/* /msg <bot> status | level N | learn on|off | forget */
+/* <bot>: status | level N | learn on|off | forget */
 static void Robot_fight_message(player_t *pl, const char *message)
 {
     fb_data_t *d = Fb_data(pl);

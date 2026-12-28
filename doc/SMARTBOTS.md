@@ -105,20 +105,20 @@ When spawned, Smartbots are assigned distinct names, custom ship geometries, and
 
 ## In-Game Chat Commands
 
-Players can interact with, inspect, and configure Smartbots in real-time through the in-game chat interface by sending private messages (default key: `m` or `/msg <BotName>`):
+Players can interact with, inspect, and configure Smartbots in real-time through the in-game chat interface by sending private messages: press `m`, then type the name (or a unique part of it), a colon and the command:
 
 ```text
-/msg <BotName> status
-/msg <BotName> level <1-100>
-/msg <BotName> level 0
-/msg <BotName> save
-/msg <BotName> learn on
-/msg <BotName> learn off
+<BotName>: status
+<BotName>: level <1-100>
+<BotName>: level 0
+<BotName>: save
+<BotName>: learn on
+<BotName>: learn off
 ```
 
 ### Command Details
 
-- **`/msg <BotName> status`**  
+- **`<BotName>: status`**  
   Displays live diagnostics in the client console:
   - Effective skill level and individual override status.
   - Current tactical mode (`Dogfight`, `Snipe/Kite`, `Evade`, `Harvest/Fuel`, or `CTF`).
@@ -126,17 +126,17 @@ Players can interact with, inspect, and configure Smartbots in real-time through
   - Kill / Death ratio.
   - Current preferred combat distance.
 
-- **`/msg <BotName> level <1-100>`**  
+- **`<BotName>: level <1-100>`**  
   Overrides the bot's skill level individually without affecting other bots on the server.
-  *(Example: `/msg SHODAN level 100`)*.
+  *(Example: `SHODAN: level 100`)*.
 
-- **`/msg <BotName> level 0`**  
+- **`<BotName>: level 0`**  
   Resets the bot back to the global server `smartRobotLevel`.
 
-- **`/msg <BotName> save`**  
+- **`<BotName>: save`**  
   Immediately flushes and writes the shared reinforcement learning Q-table and evolutionary genes to `smartbot_brain.dat`.
 
-- **`/msg <BotName> learn on` / `learn off`**  
+- **`<BotName>: learn on` / `learn off`**  
   Enables or disables online reinforcement learning updates for this bot. Setting `learn off` forces pure exploitation of learned strategies.
 
 ---
@@ -351,8 +351,8 @@ On a desktop CPU, 4 ball bots use about 1.6% and 8 ball bots about 3% of one cor
 
 ### Chat commands
 
-- `/msg <bot> status`: skill level and current role.
-- `/msg <bot> level N`: individual skill level (0 = global `smartRobotLevel`).
+- `<bot>: status`: skill level and current role.
+- `<bot>: level N`: individual skill level (0 = global `smartRobotLevel`).
 
 ---
 
@@ -434,10 +434,10 @@ The map analysis takes a fraction of a second. On *Grand Prix* at its normal spe
 
 ### Chat commands
 
-- `/msg <bot> status`: level, lap, checkpoint, fuel and what the rest of the race needs, best lap.
-- `/msg <bot> level N`: individual skill level (0 = global `smartRobotLevel`).
-- `/msg <bot> learn on|off`: keep or stop measuring.
-- `/msg <bot> forget`: drop what was learned about this map.
+- `<bot>: status`: level, lap, checkpoint, fuel and what the rest of the race needs, best lap.
+- `<bot>: level N`: individual skill level (0 = global `smartRobotLevel`).
+- `<bot>: learn on|off`: keep or stop measuring.
+- `<bot>: forget`: drop what was learned about this map.
 
 ---
 
@@ -558,10 +558,10 @@ Six fightbots at normal speed use about 6 % of one desktop core on *The Killing 
 
 ### Chat commands
 
-- `/msg <bot> status`: level, what it is doing and against whom (war), fuel, kills and deaths, current genes, lives learned.
-- `/msg <bot> level N`: individual skill level (0 = global `smartRobotLevel`).
-- `/msg <bot> learn on|off`: keep or stop learning.
-- `/msg <bot> forget`: drop what was learned about this map.
+- `<bot>: status`: level, what it is doing and against whom (war), fuel, kills and deaths, current genes, lives learned.
+- `<bot>: level N`: individual skill level (0 = global `smartRobotLevel`).
+- `<bot>: learn on|off`: keep or stop learning.
+- `<bot>: forget`: drop what was learned about this map.
 
 ### Testing tools
 
@@ -626,7 +626,7 @@ A ball score is worth far more than a kill because it wins the round. Bringing t
 ### Brain Persistence (`smartbot_brain.dat`)
 
 - All smartbots on a server share a single persistent brain.
-- At the end of matches, upon server shutdown, or when `/msg <BotName> save` is issued, the state table and optimal policy genes are written to `smartbot_brain.dat`.
+- At the end of matches, upon server shutdown, or when `<BotName>: save` is issued, the state table and optimal policy genes are written to `smartbot_brain.dat`.
 - When the server boots up, existing knowledge is loaded automatically, preventing bots from having to relearn basic tactics.
 - The file carries a format version. A file written by an older version (for example before the team roles and ball rewards were introduced, version 2) is ignored, so the bots start learning from scratch and overwrite it on the next save. Back it up first if you want to keep it.
 - Location: `$XDG_DATA_HOME/xpilot-tng/smartbot_brain.dat` (default `~/.local/share/xpilot-tng/smartbot_brain.dat`). The directory is created on first save. If no file exists there, a legacy `smartbot_brain.dat` in the server's working directory is loaded once and subsequently saved to the new location.

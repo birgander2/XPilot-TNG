@@ -3911,7 +3911,7 @@ static void Robot_ball_play(player_t *pl)
     Bb_fire(pl, d, level);
 }
 
-/* /msg <bot> status: role and level; /msg <bot> level N */
+/* <bot>: status: role and level; <bot>: level N */
 static void Robot_ball_message(player_t *pl, const char *message)
 {
     bb_data_t *d = Bb_data(pl);

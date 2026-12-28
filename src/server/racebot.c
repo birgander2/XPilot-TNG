@@ -2376,7 +2376,7 @@ static void Robot_race_play(player_t *pl)
     Rb_fire(pl, d, level);
 }
 
-/* /msg <bot> status | level N | learn on|off | forget */
+/* <bot>: status | level N | learn on|off | forget */
 static void Robot_race_message(player_t *pl, const char *message)
 {
     rb_data_t *d = Rb_data(pl);

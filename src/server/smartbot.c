@@ -5,7 +5,7 @@
  *
  * Features:
  * - Adjustable intelligence/skill level via options.smartRobotLevel (1-100)
- *   or per-robot /msg commands.
+ *   or per-robot chat commands (<BotName>: ...).
  * - Exact quadratic ballistic lead prediction (with velocity, wrap).
  * - Multi-object CPA (Closest Point of Approach) threat scanner & potential
  *   field obstacle avoidance.
@@ -4255,10 +4255,10 @@ static int Robot_smart_war_on_player(player_t *pl)
 
 /*
  * Interactive chat commands for inspecting and controlling Smartbots:
- * - /msg <BotName> status  -> reports skill level, RL episodes, kills/deaths, active tactic
- * - /msg <BotName> level N -> sets individual skill level (1-100, or 0 for global)
- * - /msg <BotName> save    -> saves RL brain to smartbot_brain.dat
- * - /msg <BotName> learn [on|off] -> toggles RL learning
+ * - <BotName>: status  -> reports skill level, RL episodes, kills/deaths, active tactic
+ * - <BotName>: level N -> sets individual skill level (1-100, or 0 for global)
+ * - <BotName>: save    -> saves RL brain to smartbot_brain.dat
+ * - <BotName>: learn [on|off] -> toggles RL learning
  */
 static void Robot_smart_message(player_t *pl, const char *message)
 {
