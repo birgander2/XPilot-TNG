@@ -26,6 +26,9 @@
 #include "xpcommon.h"
 #include <unistd.h>
 #include <limits.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 #ifndef PATH_MAX
 #  define PATH_MAX 4096
@@ -47,6 +50,12 @@ void Conf_enter_bundle_dir(void)
     for (char *p = exe; *p; p++)
         if (*p == '\\')
             *p = '/';
+#elif defined(__APPLE__)
+    /* may return a path through symlinks, so resolve it like /proc/self/exe */
+    char raw[PATH_MAX];
+    uint32_t size = sizeof(raw);
+    if (_NSGetExecutablePath(raw, &size) != 0 || realpath(raw, exe) == NULL)
+        return;
 #else
     ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
     if (n <= 0)
