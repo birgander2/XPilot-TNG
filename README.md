@@ -69,7 +69,6 @@ The SDL3 client opens a native macOS window (Cocoa); XQuartz/X11 is not required
 
 ---
 
-
 ## 🚀 Building & Compiling
 
 The project builds with a simple `make` command (which wraps CMake) or directly with CMake:
