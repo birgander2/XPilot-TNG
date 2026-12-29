@@ -139,6 +139,18 @@ static inline bool Bot_is_missile(const object_t *o)
 	|| o->type == OBJ_TORPEDO;
 }
 
+/* A missile of our own that is not after us: no reason for ECM and the like. */
+static inline bool Bot_own_missile(const object_t *o, int id)
+{
+    if (!Bot_is_missile(o) || o->id != id)
+	return false;
+    if (o->type == OBJ_SMART_SHOT)
+	return ((const smartobject_t *)o)->smart_lock_id != id;
+    if (o->type == OBJ_HEAT_SHOT)
+	return ((const heatobject_t *)o)->heat_lock_id != id;
+    return true;
+}
+
 int Bot_turn_rate(int level);
 double Bot_unskill(int level);
 double Bot_power(int level, double loss);

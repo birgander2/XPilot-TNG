@@ -176,8 +176,22 @@ The Closest Point of Approach (CPA) scanner runs continuously:
 - Predicts whether an incoming hazard will enter the bot's collision bounding radius within $N$ frames.
 - If an imminent hit is detected, the bot applies orthogonal thruster impulses and pulses emergency shields.
 - When it gets hot (three shots about to hit), it stops shooting and runs for about two seconds, away from the shots and the closest enemy, dropping mines for a pursuer; then it fights on for at least five seconds. It does not run in races, at war or with a ball.
-- It does not run from missiles, which follow for minutes: it sidesteps them and uses shield and ECM, and a hyperjump as the last way out.
+- It does not run from missiles, which follow for minutes: it sidesteps them, from 20 ticks before the hit on with priority over its goal and shooting, keeps to one side, and uses shield and ECM, and a hyperjump as the last way out.
 - Lower levels react later to missiles (8 ticks at level 1, 0 at level 100), use shield and ECM against them later still (another 8 ticks) and misjudge their course (up to 15°).
+
+With missiles aboard, a smartbot fires about one per second at an enemy in range. It picks the type at random among those that are allowed and make sense at that moment:
+- **Smart missile:** the enemy is visible to the bot; no free line needed.
+- **Heat seeker:** free line and no urgent dodge. The bot coasts for 3 ticks after the launch, so that the missile does not lock on to its own engine.
+- **Torpedo:** free line, the nose points at the enemy (within about 11°) and he is more than 150 px away.
+
+Mines are thrown at an enemy closer than 245 px and dropped for a pursuer while running away. Besides that, a smartbot does not carry them around forever: every 10 to 40 seconds (at random) it lays one without an enemy around, at random fixed or thrown. It does not do so while it tows a ball or is low on fuel.
+
+Missiles and mines get random modifiers, as far as the server allows them:
+- **Split** (`allowModifiers`): 40 % of them, into 2 to 4, with a random spread.
+- **Cluster** (`allowClusters`): 33 % of them, with a random velocity, if the enemy is more than 240 px away.
+- **Nuclear** (`allowNukes`): 33 % when enough are aboard (`nukeMinSmarts`, `nukeMinMines`) and no enemy is within 500 px; a quarter of these use up the whole stock. Missiles also need a free line and the nose roughly at the enemy (within 30°). Not for heat seekers, nor for mines laid in a fight.
+
+Cluster and nuclear need enough fuel. They can be combined.
 
 A fightbot answers missiles the other way round: it stays in the fight, simulates how homing missiles chase it to outmanoeuvre them, and uses every gadget it has.
 
@@ -493,7 +507,18 @@ Most kills in a dogfight happen at 70 to 100 px, with shots that cannot be dodge
 
 ### Firing and items
 
-It fires when a shot of any gun (wide angle and rear guns included) would hit an enemy on his predicted course and the line is free, and at the target also shots that cover the ways he can dodge while shots are to spare. Where shots are plenty (`maxPlayerShots` of 40 or more) and the fuel is not low, it covers much more and also fires at a target within 500 px that is up to about 22° off its nose, to keep him busy. Items are used when they help: smart missiles, heat seekers (at thrusting targets) and torpedoes, mines for a pursuer, laser pulses on the lead, ECM against homing missiles, mines and enemies in reach (a robot in reach is reprogrammed to go after somebody else), cloak while hunting, deflector under fire, emergency shield, phasing or hyperjump against a hit the plan cannot avoid, transporter, tank decoys against heat seekers, emergency thrust for long ways, pressor beam against rams.
+It fires when a shot of any gun (wide angle and rear guns included) would hit an enemy on his predicted course and the line is free, and at the target also shots that cover the ways he can dodge while shots are to spare. Where shots are plenty (`maxPlayerShots` of 40 or more) and the fuel is not low, it covers much more and also fires at a target within 500 px that is up to about 22° off its nose, to keep him busy. Items are used when they help: smart missiles, heat seekers (at thrusting targets, launched while the bot itself coasts) and torpedoes, mines, laser pulses on the lead, ECM against homing missiles, mines and enemies in reach (a robot in reach is reprogrammed to go after somebody else), cloak while hunting, deflector under fire, emergency shield, phasing or hyperjump against a hit the plan cannot avoid, transporter, tank decoys against heat seekers, emergency thrust for long ways, pressor beam against rams.
+
+Missiles get modifiers that fit the situation, as far as the server allows them (lower levels use them less often):
+- **Split and power** (`allowModifiers`) on servers without shields, where any hit kills: four fast missiles instead of one. With shields they would only make each hit weaker.
+- **Cluster** (`allowClusters`) at a slow target or a group of enemies more than 300 px away.
+
+Mines are laid
+- for an opponent whose course leads over them, when the fightbot is far enough away by then;
+- on the way out of an attack run, when he turns after the fightbot (one per run);
+- without an enemy in sight, at fuel stations and in narrow passages: only those beyond a reserve of two, at most two within 800 px, and not when mines turn on their owner (`mineFuseTicks`).
+
+No mine is laid within 300 px of a home base. Without `teamImmunity` clusters and mines are not used close to teammates.
 
 ### Learning
 

@@ -112,7 +112,10 @@ typedef struct robot_smart_data {
     double		fuel_l3;
 
     int			last_dropped_mine;
+    int			mine_timer;		/* ticks until a mine is laid unasked, 0: not set */
     int			last_fired_missile;
+    int			last_fired_heat;
+    int			last_ecm;
     int			last_thrown_ball;
 
     /* RL & Evolutionary state */
@@ -1832,9 +1835,33 @@ static void Smart_steer_to_dir(player_t *pl, int desired_dir)
 #define SMART_MISSILE_DELAY	8.0	/* reaction delay to missiles (ticks) */
 #define SMART_TECH_DELAY	8.0	/* shield, ECM and so on come this much later still */
 #define SMART_COURSE_ERR	15.0	/* misjudged course of missiles (degrees) */
+#define SMART_EVADE_TICKS	20.0	/* dodge a missile with full strength from here on (ticks) */
+#define SMART_EVADE_SPEED	35.0	/* and this hard: must outweigh the way to the goal (px/tick) */
 #define SMART_FLEE_TICKS	24	/* how long he runs after the last danger */
 #define SMART_FLEE_SHOTS	3	/* this many shots about to hit are too hot */
+#define SMART_ECM_PAUSE		18	/* between two ECMs (ticks) */
+#define SMART_HEAT_COAST	3	/* no thrust after launching a heat seeker (ticks) */
+#define SMART_TORP_TOL		4	/* nose this close to the target for a torpedo (dir units) */
+#define SMART_NUKE_TOL		(RES / 12)	/* nose this close to the target for a nuclear missile */
+#define SMART_TORP_MIN_DIST	150.0	/* closer the blast would hit the bot too (px) */
+#define SMART_CLUSTER_MIN_DIST	240.0	/* closer the bot gets too many of the shots itself (px) */
+#define SMART_NUKE_MIN_DIST	500.0	/* no nukes at anybody closer (px) */
+#define SMART_MINE_WAIT_MIN	(10 * 12)	/* a mine is carried around at least this long (ticks) */
+#define SMART_MINE_WAIT_MAX	(40 * 12)	/* and at most this long */
 #define SMART_MINE_RADIUS	80.0	/* berth given to mines at level 100, 0 at level 0 (px) */
+
+/* Not again at once: what the last ECM confused stays so for a while. */
+static void Smart_fire_ecm(player_t *pl)
+{
+    robot_smart_data_t *my_data = Robot_smart_get_data(pl);
+    int ecms = pl->item[ITEM_ECM];
+
+    if (ecms <= 0 || WITHIN(my_data->robot_count, my_data->last_ecm, SMART_ECM_PAUSE))
+	return;
+    Fire_ecm(pl);
+    if (pl->item[ITEM_ECM] < ecms)
+	my_data->last_ecm = my_data->robot_count;
+}
 
 static void Smart_scan_environment(player_t *pl,
 				   vector_t *repulse_vec,
@@ -1861,7 +1888,9 @@ static void Smart_scan_environment(player_t *pl,
 
     repulse_vec->x = 0.0;
     repulse_vec->y = 0.0;
-    my_data->cut_thrust = false;
+    /* a heat seeker just launched must not lock on to our own engine */
+    my_data->cut_thrust = WITHIN(my_data->robot_count, my_data->last_fired_heat,
+				 SMART_HEAT_COAST);
     *need_shield_now = false;
     *high_threat = false;
     *best_item_i = NO_IND;
@@ -2052,6 +2081,9 @@ static void Smart_scan_environment(player_t *pl,
 	    /* mini mines look like full size ones: assume the worst, as a human must */
 	    double range = (obj->type == OBJ_MINE) ? MINE_RANGE : obj->pl_range;
 
+	    /* our own missile on its way to somebody else */
+	    if (tca <= 0.0 && Bot_own_missile(obj, pl->id))
+		continue;
 	    if (tca < 0.0)
 		tca = 0.0;
 	    if (tca > horizon)
@@ -2073,6 +2105,21 @@ static void Smart_scan_environment(player_t *pl,
 		double perp_y = rvx;
 		double plen = LENGTH(perp_x, perp_y);
 		double weight = my_data->genes.evade_weight * 28.0 / (tca + 1.5);
+		double side = -(perp_x * cpa_x + perp_y * cpa_y);
+
+		if (Bot_is_missile(obj)) {
+		    double near = MIN(1.0, SMART_EVADE_TICKS / MAX(tca, 0.1));
+		    double across = perp_x * pl->vel.x + perp_y * pl->vel.y;
+
+		    weight = MAX(weight, my_data->genes.evade_weight
+					 * SMART_EVADE_SPEED * near * near);
+		    /*
+		     * A homing missile aims right at us, so the side it would
+		     * pass on is noise: go on to the side we already move to.
+		     */
+		    if (cpa_dist < SHIP_SZ && fabs(across) > 2.0 * plen)
+			side = across;
+		}
 
 		*high_threat = true;
 		/*
@@ -2087,7 +2134,7 @@ static void Smart_scan_environment(player_t *pl,
 		}
 		if (plen > 0.1) {
 		    /* Pick side that moves us away from cpa_x, cpa_y */
-		    if (perp_x * cpa_x + perp_y * cpa_y > 0.0) {
+		    if (side < 0.0) {
 			perp_x = -perp_x;
 			perp_y = -perp_y;
 		    }
@@ -2111,7 +2158,7 @@ static void Smart_scan_environment(player_t *pl,
 	    }
 
 	    /* Smart countermeasures */
-	    if (!tech)
+	    if (!tech || Bot_own_missile(obj, pl->id))
 		continue;
 	    /* About to be hit: running away the quick way */
 	    if (Bot_is_missile(obj) && obj->id != pl->id && tca > 0.0 && tca <= 3.0
@@ -2121,10 +2168,10 @@ static void Smart_scan_environment(player_t *pl,
 		my_data->hyper_cool = 24;
 	    }
 	    if (obj->type == OBJ_SMART_SHOT && dist < ECM_DISTANCE / 3)
-		Fire_ecm(pl);
+		Smart_fire_ecm(pl);
 	    else if (obj->type == OBJ_MINE && dist < ECM_DISTANCE / 2
 		     && !BIT(obj->obj_status, CONFUSED))
-		Fire_ecm(pl);
+		Smart_fire_ecm(pl);
 	    else if (obj->type == OBJ_HEAT_SHOT && dist < 8 * BLOCK_SZ) {
 		/* coasting is for one that will miss: else get out of its way */
 		if (cpa_dist > SHIP_SZ + range + 24.0)
@@ -2608,6 +2655,122 @@ static bool Smart_detect_ship(player_t *pl, player_t *ship)
     return false;
 }
 
+/*
+ * Random modifiers for the next missile or mine, as far as the server allows
+ * them (Mods_set() checks) and stock and fuel are enough.  Clear pl->mods
+ * after the launch: the guns use them too.
+ */
+static void Smart_random_mods(player_t *pl, int item, double enemy_dist, bool nuke_ok)
+{
+    robot_smart_data_t *my_data = Robot_smart_get_data(pl);
+    bool mine = item == ITEM_MINE;
+    int nuke_min = mine ? options.nukeMinMines : options.nukeMinSmarts;
+    int used = 1;
+    double mass = mine ? MINE_MASS : MISSILE_MASS, drain;
+
+    Mods_clear(&pl->mods);
+
+    /* split into 2 to 4 */
+    if (rfrac() < 0.4
+	&& Mods_set(&pl->mods, ModsMini, 1 + (int)(rfrac() * MODS_MINI_MAX)) == 0)
+	Mods_set(&pl->mods, ModsSpread, (int)(rfrac() * (MODS_SPREAD_MAX + 1)));
+
+    /* nuclear: takes several at once, or all of them */
+    if (nuke_ok && nuke_min > 0 && pl->item[item] >= nuke_min
+	&& enemy_dist > SMART_NUKE_MIN_DIST && rfrac() < 0.33) {
+	bool full = rfrac() < 0.25;
+	int n = full ? pl->item[item] : nuke_min;
+
+	drain = mine ? -ED_MINE : n * -ED_SMART_SHOT;
+	if (pl->fuel.sum > drain + my_data->fuel_l2
+	    && Mods_set(&pl->mods, ModsNuclear,
+			MODS_NUCLEAR | (full ? MODS_FULLNUCLEAR : 0)) == 0) {
+	    used = n;
+	    mass *= n * NUKE_MASS_MULT;
+	}
+    }
+
+    /* cluster: bursts into shots, which cost fuel */
+    drain = (mine ? -ED_MINE : used * -ED_SMART_SHOT) - CLUSTER_MASS_DRAIN(mass);
+    if (enemy_dist > SMART_CLUSTER_MIN_DIST && rfrac() < 0.33
+	&& pl->fuel.sum > drain + my_data->fuel_l2
+	&& Mods_set(&pl->mods, ModsCluster, 1) == 0)
+	Mods_set(&pl->mods, ModsVelocity, (int)(rfrac() * (MODS_VELOCITY_MAX + 1)));
+}
+
+/* Lay a mine with random modifiers, thrown or fixed. */
+static void Smart_place_mine(player_t *pl, bool thrown, double enemy_dist, bool nuke_ok)
+{
+    Smart_random_mods(pl, ITEM_MINE, enemy_dist, nuke_ok);
+    if (thrown)
+	Place_moving_mine(pl);
+    else
+	Place_mine(pl);
+    Mods_clear(&pl->mods);
+}
+
+/*
+ * Mines are no use in the hold: after a random time lay one, enemy or not,
+ * at random fixed or thrown.  Not while towing a ball, it would hit the mine.
+ */
+static void Smart_lay_spare_mine(player_t *pl, double enemy_dist)
+{
+    robot_smart_data_t *my_data = Robot_smart_get_data(pl);
+    int mines = pl->item[ITEM_MINE];
+
+    if (mines <= 0) {
+	my_data->mine_timer = 0;
+	return;
+    }
+    if (BIT(pl->have, HAS_BALL) || pl->ball != NULL)
+	return;
+    if (my_data->mine_timer <= 0)
+	my_data->mine_timer = SMART_MINE_WAIT_MIN
+	    + (int)(rfrac() * (SMART_MINE_WAIT_MAX - SMART_MINE_WAIT_MIN));
+    if (--my_data->mine_timer > 0)
+	return;
+
+    if (pl->fuel.sum > my_data->fuel_l2)
+	Smart_place_mine(pl, rfrac() < 0.5, enemy_dist, true);
+    if (pl->item[ITEM_MINE] < mines)
+	my_data->last_dropped_mine = my_data->robot_count;
+    else
+	my_data->mine_timer = 12;	/* not possible here: try again soon */
+}
+
+/* How far the nose is off the direction to the enemy (dir units). */
+static int Smart_nose_error(player_t *pl, player_t *enemy)
+{
+    double dx = WRAP_DX(CLICK_TO_PIXEL(enemy->pos.cx - pl->pos.cx));
+    double dy = WRAP_DY(CLICK_TO_PIXEL(enemy->pos.cy - pl->pos.cy));
+
+    return Smart_dir_error(pl->dir, MOD2((int)(findDir(dx, dy) + 0.5), RES));
+}
+
+/*
+ * Pick at random one of the missile types that make sense now, OBJ_* or -1.
+ * Smart missiles find their way around walls, the others need a free line.
+ */
+static int Smart_choose_missile(player_t *pl, player_t *enemy, double enemy_dist,
+				bool has_los, bool urgent_dodge)
+{
+    int types[3], n = 0;
+
+    if (options.allowSmartMissiles && pl->visibility[GetInd(enemy->id)].canSee)
+	types[n++] = OBJ_SMART_SHOT;
+
+    /* Heat seekers go for the closest running engine: we coast after the launch */
+    if (options.allowHeatSeekers && has_los && !urgent_dodge)
+	types[n++] = OBJ_HEAT_SHOT;
+
+    /* Torpedoes fly straight on */
+    if (options.allowTorpedoes && has_los && enemy_dist > SMART_TORP_MIN_DIST
+	&& Smart_nose_error(pl, enemy) <= SMART_TORP_TOL)
+	types[n++] = OBJ_TORPEDO;
+
+    return n > 0 ? types[(int)(rfrac() * n) % n] : -1;
+}
+
 static void Smart_engage_enemy(player_t *pl, player_t *enemy, double enemy_dist,
 			       bool has_los, bool urgent_dodge,
 			       int *out_aim_dir, bool *has_aim_dir)
@@ -2627,7 +2790,7 @@ static void Smart_engage_enemy(player_t *pl, player_t *enemy, double enemy_dist,
 
     /* ECM if enemy is very close */
     if (pl->item[ITEM_ECM] > 0 && enemy_dist < ECM_DISTANCE / 4)
-	Fire_ecm(pl);
+	Smart_fire_ecm(pl);
 
     /* Steal item if in transporter range */
     if (pl->item[ITEM_TRANSPORTER] > 0
@@ -2635,14 +2798,29 @@ static void Smart_engage_enemy(player_t *pl, player_t *enemy, double enemy_dist,
 	&& pl->fuel.sum > -ED_TRANSPORTER)
 	Do_transporter(pl);
 
-    /* Missile Firing (Smart missiles can curve around obstacles; Heat/Torpedo when closer) */
+    /* Missile Firing */
     if (pl->item[ITEM_MISSILE] > 0
 	&& !WITHIN(my_data->robot_count, my_data->last_fired_missile, 12)
-	&& (has_los || options.allowSmartMissiles)
 	&& enemy_dist < Visibility_distance * 0.95) {
-	int mtype = options.allowSmartMissiles ? OBJ_SMART_SHOT : OBJ_HEAT_SHOT;
-	Fire_shot(pl, mtype, pl->dir);
-	my_data->last_fired_missile = my_data->robot_count;
+	int mtype = Smart_choose_missile(pl, enemy, enemy_dist, has_los, urgent_dodge);
+
+	if (mtype >= 0) {
+	    if (mtype == OBJ_HEAT_SHOT) {
+		my_data->last_fired_heat = my_data->robot_count;
+		my_data->cut_thrust = true;
+		Thrust(pl, false);
+	    }
+	    /*
+	     * Nuclear ones must not go off at a wall close by, and heat
+	     * seekers might come back to us.
+	     */
+	    Smart_random_mods(pl, ITEM_MISSILE, enemy_dist,
+			      mtype != OBJ_HEAT_SHOT && has_los
+			      && Smart_nose_error(pl, enemy) <= SMART_NUKE_TOL);
+	    Fire_shot(pl, mtype, pl->dir);
+	    Mods_clear(&pl->mods);
+	    my_data->last_fired_missile = my_data->robot_count;
+	}
     }
 
     /* Tactical Mine Dropping when pursued or in close quarters */
@@ -2650,7 +2828,7 @@ static void Smart_engage_enemy(player_t *pl, player_t *enemy, double enemy_dist,
 	&& enemy_dist < 7.0 * BLOCK_SZ
 	&& !WITHIN(my_data->robot_count, my_data->last_dropped_mine, 14)
 	&& pl->fuel.sum > my_data->fuel_l2) {
-	Place_moving_mine(pl);
+	Smart_place_mine(pl, true, enemy_dist, false);
 	my_data->last_dropped_mine = my_data->robot_count;
     }
 
@@ -4204,7 +4382,7 @@ static void Smart_flee(player_t *pl, player_t *enemy, double enemy_dist, vector_
 	if (pl->item[ITEM_MINE] > 0 && enemy_dist < 7.0 * BLOCK_SZ
 	    && !WITHIN(my_data->robot_count, my_data->last_dropped_mine, 14)
 	    && pl->fuel.sum > my_data->fuel_l2) {
-	    Place_mine(pl);
+	    Smart_place_mine(pl, false, enemy_dist, false);
 	    my_data->last_dropped_mine = my_data->robot_count;
 	}
     }
@@ -4715,6 +4893,7 @@ static void Robot_smart_play(player_t *pl)
 			   || BIT(pl->have, HAS_BALL),
 			   &aim_dir, &has_aim_dir);
     }
+    Smart_lay_spare_mine(pl, best_enemy_dist);
     my_data->carrier_aim = BIT(pl->have, HAS_BALL) && has_aim_dir
 			   && best_enemy_dist < 12.0 * BLOCK_SZ;
     my_data->carrier_aim_dir = aim_dir;

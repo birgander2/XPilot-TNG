@@ -106,6 +106,17 @@
 #define FB_RICH_SHOTS		40	/* maxPlayerShots from which on shots are plenty */
 #define FB_SPRAY		8	/* then fire at him this far off the nose (dir units) */
 #define FB_MINE_R		120.0	/* berth given to mines at level 100, 0 at level 0 (px) */
+#define FB_HEAT_COAST		3	/* avoid thrust after launching a heat seeker (ticks) */
+/* clusters and mines, see Fb_missile_mods(), Fb_mine_in_his_way(), Fb_area_mine() */
+#define FB_CLUSTER_DIST		300.0	/* no clusters going off closer to us (px) */
+#define FB_GROUP_DIST		200.0	/* enemies this close together are a group (px) */
+#define FB_MINE_MISS		80.0	/* he must pass a mine this close (px) */
+#define FB_MINE_AWAY		140.0	/* and we must be this far off by then (px) */
+#define FB_MINE_BASE_DIST	300.0	/* no mines closer to any home base (px) */
+#define FB_MINE_RESERVE		2	/* mines kept for fights */
+#define FB_MINE_AREA		800.0	/* at most FB_MINE_AREA_MAX of ours within this (px) */
+#define FB_MINE_AREA_MAX	2
+#define FB_MINE_NARROW		45.0	/* px of clearance, less is a place to mine */
 #define FB_SHOT_COST		6.5e4	/* a hit by a seen shot */
 #define FB_VSHOT_COST		2.2e3	/* a hit by a virtual shot */
 /*
@@ -259,6 +270,8 @@ typedef struct {
     unsigned long escape_until;
     bool	destruct;
     unsigned long last_missile, last_mine, last_ecm, last_transport;
+    unsigned long last_heat;	/* heat seeker launched, 0: never */
+    unsigned long run_mined;	/* run_since of the last run a mine was left on */
     unsigned long last_hyper, last_eshield, last_phase;
     /* what this tick's scan found */
     double	missile_dist, torp_dist, heat_dist, mine_dist;
@@ -1743,8 +1756,8 @@ static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	if (Bot_is_missile(o) || o->type == OBJ_SHOT || o->type == OBJ_CANNON_SHOT)
 	    err = Bot_misjudge(o, pl->id) * FB_COURSE_ERR * u;
 	dist = LENGTH(rx, ry);
-	if (!tech)
-	    ;	/* seen, but no gadget at hand yet */
+	if (!tech || Bot_own_missile(o, pl->id))
+	    ;	/* seen, but no gadget at hand yet, or none needed */
 	else if (o->type == OBJ_SMART_SHOT)
 	    d->missile_dist = MIN(d->missile_dist, dist);
 	else if (o->type == OBJ_TORPEDO)
@@ -3491,6 +3504,9 @@ static void Fb_set_goal(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
     /* heat seekers follow the engine: coast */
     if (d->heat_dist < 500.0)
 	cx->thrust_cost += 300.0;
+    /* and our own must not lock on to us; dodging is still worth it */
+    if (d->last_heat > 0 && FbTick - d->last_heat <= FB_HEAT_COAST)
+	cx->thrust_cost += 300.0;
     /* lock the target: radar, missiles, ECM reprogramming use it */
     if (tgt && c->known) {
 	pl->lock.pl_id = tgt->id;
@@ -3668,6 +3684,155 @@ static int Fb_ecm_victim(player_t *pl, fb_data_t *d, player_t *robot)
     return id;
 }
 
+/* A teammate our explosions would hurt within 'range' (px) of this place? */
+static bool Fb_friend_near(player_t *pl, double x, double y, double range)
+{
+    int i;
+
+    if (!BIT(world->rules->mode, TEAM_PLAY) || options.teamImmunity)
+	return false;
+    for (i = 0; i < NumPlayers; i++) {
+	player_t *a = Player_by_index(i);
+
+	if (a != pl && Bot_player_active(a) && Fb_ally(pl, a)
+	    && Bot_dist(x, y, Bot_px(a->pos.cx), Bot_px(a->pos.cy)) < range)
+	    return true;
+    }
+    return false;
+}
+
+/* Home bases are not mined: whoever starts there has no chance. */
+static bool Fb_base_near(double x, double y)
+{
+    int i;
+
+    for (i = 0; i < Num_bases(); i++) {
+	base_t *b = Base_by_index(i);
+
+	if (Bot_dist(x, y, Bot_px(b->pos.cx), Bot_px(b->pos.cy)) < FB_MINE_BASE_DIST)
+	    return true;
+    }
+    return false;
+}
+
+/*
+ * Modifiers for a missile at this target (Mods_set() checks what the server
+ * allows).  Clear pl->mods after the launch: the guns use them too.
+ */
+static void Fb_missile_mods(player_t *pl, fb_data_t *d, player_t *tgt, int type,
+			    double dist, bool los)
+{
+    fb_contact_t *c = &d->c[tgt->id];
+    bool group = false;
+    int i;
+
+    Mods_clear(&pl->mods);
+
+    /*
+     * Without shields any hit kills: four fast ones are four chances.  With
+     * shields split and power only make each hit weaker.
+     */
+    if (!options.allowShields) {
+	Mods_set(&pl->mods, ModsPower, MODS_POWER_MAX);
+	if (Mods_set(&pl->mods, ModsMini, MODS_MINI_MAX) == 0)
+	    /* a torpedo covers his dodges, wider when he has more time for them */
+	    Mods_set(&pl->mods, ModsSpread,
+		     type == OBJ_TORPEDO ? (dist < 300.0 ? 1 : 0)
+		     : (Fb_ship_clear(Bot_px(pl->pos.cx), Bot_px(pl->pos.cy)) < 60.0
+			? MODS_SPREAD_MAX : 1));
+    }
+
+    /* clusters for a sitting target or a group, well away from us */
+    if (!los || dist < FB_CLUSTER_DIST
+	|| pl->fuel.sum < Fb_fuel_ref(pl) * 0.3 - CLUSTER_MASS_DRAIN(MISSILE_MASS))
+	return;
+    for (i = 0; i < NumPlayers && !group; i++) {
+	player_t *e = Player_by_index(i);
+
+	if (e == pl || e == tgt || !Fb_id_ok(e->id) || !d->c[e->id].seen)
+	    continue;
+	group = Bot_dist(c->x, c->y, d->c[e->id].x, d->c[e->id].y) < FB_GROUP_DIST;
+    }
+    if ((group || LENGTH(c->vx, c->vy) < 3.0)
+	&& !Fb_friend_near(pl, c->x, c->y, FB_CLUSTER_DIST))
+	Mods_set(&pl->mods, ModsCluster, 1);
+}
+
+/*
+ * Would he run into a mine dropped here, with us gone by then?  On the way
+ * out of an attack run it is enough that he turns after us.
+ */
+static bool Fb_mine_in_his_way(player_t *pl, const fb_contact_t *c,
+			       double rx, double ry, double dist, bool extending)
+{
+    double v = LENGTH(c->vx, c->vy), t, miss;
+
+    if (dist < 120.0 || dist > 600.0)
+	return false;
+    if (extending && ABS(Bot_angle_diff(c->dir, Bot_dir_of(-rx, -ry))) <= RES / 8) {
+	t = dist / MAX(v, 12.0);
+	miss = 0.0;
+    } else {
+	if (v < 3.0)
+	    return false;
+	t = -(rx * c->vx + ry * c->vy) / (v * v);
+	if (t <= 0.0 || t > 30.0)
+	    return false;
+	miss = LENGTH(rx + c->vx * t, ry + c->vy * t);
+    }
+    return miss < FB_MINE_MISS
+	&& LENGTH(pl->vel.x, pl->vel.y) * t > FB_MINE_AWAY;
+}
+
+/*
+ * Nobody around and more mines than the reserve: a good place for one is at
+ * a fuel station or in a narrow passage, with few of ours there already.
+ */
+static bool Fb_area_mine(player_t *pl, fb_data_t *d)
+{
+    double x = Bot_px(pl->pos.cx), y = Bot_px(pl->pos.cy), clear;
+    bool good;
+    int i, near = 0;
+
+    if (pl->item[ITEM_MINE] <= FB_MINE_RESERVE || FbTick - d->last_mine < 5 * 12
+	|| (d->mode != FB_SEARCH && d->mode != FB_HUNT && d->mode != FB_REFUEL)
+	|| pl->fuel.sum < Fb_fuel_ref(pl) * 0.3)
+	return false;
+    for (i = 0; i < NumPlayers; i++) {
+	player_t *e = Player_by_index(i);
+
+	if (e != pl && Fb_id_ok(e->id) && d->c[e->id].seen)
+	    return false;
+    }
+
+    /* mines that turn on their owner must not block our own ways */
+    clear = Fb_ship_clear(x, y);
+    good = options.mineFuseTicks <= 0.0 && clear > 0.0 && clear < FB_MINE_NARROW;
+    for (i = 0; i < Num_fuels() && !good; i++) {
+	fuel_t *fs = Fuel_by_index(i);
+
+	/* our own team's stations are for us */
+	if (BIT(world->rules->mode, TEAM_PLAY) && options.teamFuel && fs->team == pl->team)
+	    continue;
+	good = options.mineFuseTicks <= 0.0
+	    && Bot_dist(x, y, Bot_px(fs->pos.cx), Bot_px(fs->pos.cy)) < 120.0;
+    }
+    if (!good || Fb_friend_near(pl, x, y, FB_MINE_AREA))
+	return false;
+
+    for (i = 0; i < NumObjs; i++) {
+	object_t *o = Obj[i];
+	double dist;
+
+	if (o->type != OBJ_MINE || o->id != pl->id)
+	    continue;
+	dist = Bot_dist(x, y, Bot_px(o->pos.cx), Bot_px(o->pos.cy));
+	if (dist < 2.0 * MINE_RANGE || (dist < FB_MINE_AREA && ++near >= FB_MINE_AREA_MAX))
+	    return false;
+    }
+    return true;
+}
+
 static void Fb_use_items(player_t *pl, fb_data_t *d, int level, const fb_flags_t *fl,
 			 bool fired)
 {
@@ -3675,10 +3840,9 @@ static void Fb_use_items(player_t *pl, fb_data_t *d, int level, const fb_flags_t
     player_t *tgt = Fb_target(d);
     fb_contact_t *c = tgt ? &d->c[tgt->id] : NULL;
     double dist = 1e9, err = 64.0;
-    bool seen = false, los = false, behind = false;
+    bool seen = false, los = false, mine = false;
     double fuel = pl->fuel.sum, fmax = Fb_fuel_ref(pl);
 
-    (void)level;
     if (c && c->known) {
 	double rx = Bot_wdx(c->x - ox), ry = Bot_wdy(c->y - oy);
 
@@ -3686,9 +3850,16 @@ static void Fb_use_items(player_t *pl, fb_data_t *d, int level, const fb_flags_t
 	seen = c->seen;
 	los = Fb_line_free(ox, oy, c->x, c->y);
 	err = ABS(Bot_angle_diff(pl->dir, Bot_dir_of(rx, ry)));
-	/* he is behind us and closing in */
-	behind = seen && ABS(Bot_angle_diff(pl->dir, Bot_dir_of(rx, ry))) > RES * 3 / 8
-	    && (c->vx - pl->vel.x) * -rx + (c->vy - pl->vel.y) * -ry > 0.0;
+	if (pl->item[ITEM_MINE] > 0 && seen && los && FbTick - d->last_mine > 18) {
+	    /* one mine per attack run */
+	    bool extending = d->mode == FB_RUN && d->run_phase == 2
+		&& d->run_mined != d->run_since;
+
+	    mine = Fb_mine_in_his_way(pl, c, rx, ry, dist, extending)
+		&& !Fb_friend_near(pl, ox, oy, 400.0);
+	    if (mine && extending)
+		d->run_mined = d->run_since;
+	}
     }
 
     /* an unavoidable hit: emergency shield, phasing, hyperjump */
@@ -3749,19 +3920,25 @@ static void Fb_use_items(player_t *pl, fb_data_t *d, int level, const fb_flags_t
 	if (options.allowTorpedoes && dist < 450.0 && err <= 3 && los)
 	    type = OBJ_TORPEDO;
 	else if (options.allowHeatSeekers && Hist[HistHead][tgt->id].thrust && los
-		 && dist < 800.0)
+		 && dist < 800.0
+		 /* it takes the closest running engine: not ours, now and next */
+		 && !Player_is_thrusting(pl) && !fl->thrust && d->homing_t > 20.0)
 	    type = OBJ_HEAT_SHOT;
 	else if (options.allowSmartMissiles && (dist > 450.0 || !los))
 	    type = OBJ_SMART_SHOT;
 	if (type >= 0) {
+	    if (rfrac() * 100.0 < level)	/* lower levels do not always think of it */
+		Fb_missile_mods(pl, d, tgt, type, dist, los);
 	    Fire_shot(pl, type, pl->dir);
+	    Mods_clear(&pl->mods);
 	    d->last_missile = FbTick;
+	    if (type == OBJ_HEAT_SHOT)
+		d->last_heat = FbTick;
 	}
     }
 
-    /* mines for the one chasing us */
-    if (pl->item[ITEM_MINE] > 0 && behind && dist < 400.0
-	&& FbTick - d->last_mine > 18) {
+    /* mines in the way of the one chasing us, spare ones where others pass */
+    if ((mine || Fb_area_mine(pl, d)) && !Fb_base_near(ox, oy)) {
 	Place_mine(pl);
 	d->last_mine = FbTick;
     }

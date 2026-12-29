@@ -25,6 +25,7 @@ android/
 /IDEAS
 /CONCEPTS/
 build-deb/
+build-linux/
 dist-deb/
 build-asan/
 build-win
@@ -35,8 +36,6 @@ __pycache__/
 build_linux.sh
 build_src.sh
 build_docker.sh
-build_deb.sh
-build_appimage.sh   
 XPilot-TNG_*.tgz
 
 # Windows cross build (build_win.sh)
@@ -48,7 +47,7 @@ build_docker.sh
 Dockerfile
 .dockerignore
 
-# AppImage (build_appimage.sh)
+# AppImage (build_linux.sh)
 build-appimage/
 XPilot-TNG_*.AppImage
 
