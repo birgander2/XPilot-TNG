@@ -109,6 +109,36 @@ static inline double Bot_cpa2(double ax0, double ay0, double ax1, double ay1,
     return rx * rx + ry * ry;
 }
 
+/*
+ * The missiles a bot has noticed, for its reaction time.  An entry not
+ * refreshed for a while (out of sight) is free again.
+ */
+#define BOT_NOTICES	64
+typedef struct {
+    int			slot;
+    double		life;
+    unsigned long	first, last;
+} bot_notice_t;
+typedef struct {
+    bot_notice_t	e[BOT_NOTICES];
+} bot_notices_t;
+
+int Bot_notice(bot_notices_t *n, const object_t *o, unsigned long tick);
+double Bot_misjudge(const object_t *o, int id);
+
+/* Torpedoes gain this much speed per tick while their motor burns. */
+static inline double Bot_torpedo_acc(const object_t *o)
+{
+    return ((const torpobject_t *)o)->torp_count < TORPEDO_SPEED_TIME
+	? TORPEDO_ACC / timeStep : 0.0;
+}
+
+static inline bool Bot_is_missile(const object_t *o)
+{
+    return o->type == OBJ_SMART_SHOT || o->type == OBJ_HEAT_SHOT
+	|| o->type == OBJ_TORPEDO;
+}
+
 int Bot_turn_rate(int level);
 double Bot_unskill(int level);
 double Bot_power(int level, double loss);

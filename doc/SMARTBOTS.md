@@ -175,6 +175,11 @@ The Closest Point of Approach (CPA) scanner runs continuously:
 - Evaluates trajectories of all active missiles, torpedoes, and cannon shots within sensor radius.
 - Predicts whether an incoming hazard will enter the bot's collision bounding radius within $N$ frames.
 - If an imminent hit is detected, the bot applies orthogonal thruster impulses and pulses emergency shields.
+- When it gets hot (three shots about to hit), it stops shooting and runs for about two seconds, away from the shots and the closest enemy, dropping mines for a pursuer; then it fights on for at least five seconds. It does not run in races, at war or with a ball.
+- It does not run from missiles, which follow for minutes: it sidesteps them and uses shield and ECM, and a hyperjump as the last way out.
+- Lower levels react later to missiles (8 ticks at level 1, 0 at level 100), use shield and ECM against them later still (another 8 ticks) and misjudge their course (up to 15°).
+
+A fightbot answers missiles the other way round: it stays in the fight, simulates how homing missiles chase it to outmanoeuvre them, and uses every gadget it has.
 
 ### A* Grid Pathfinding
 
@@ -188,7 +193,7 @@ On labyrinthine maps, direct vector flight leads to wall collisions. Smartbots i
 Movement combines attractive and repulsive force vectors:
 - **Attractive Vector:** Pulls the vessel toward the target or current A\* waypoint.
 - **Wall Repulsion:** Increases exponentially as the bot approaches solid terrain.
-- **Hazard Repulsion:** Pushes the bot away from floating mines, cannon fire, and asteroid fields.
+- **Hazard Repulsion:** Pushes the bot away from floating mines, cannon fire, and asteroid fields. The berth given to mines grows with the level, from 0 px at level 0 to 80 px at level 100.
 
 ### Race Maps
 
@@ -452,6 +457,8 @@ A fightbot uses only what a human pilot in its ship could know:
 - Ships, shots, missiles, mines and items within the largest view a client can have (1600 × 1100 px around the ship), and only ships the server lets it see (cloaking, sensors, `limitedVisibility` with the sensor range).
 - Enemy positions on the radar when `playersOnRadar` is on, at the radar's resolution; their speed comes from consecutive dots. Under `limitedVisibility` the radar too only reaches as far as the sensors.
 - Everything is seen with the reaction delay of its skill level, from a short position history; a blinding ECM leaves it without new information until it can see again.
+- No shot, missile or mine in view is overlooked, but lower levels notice missiles later and misjudge courses.
+- Mines are given a berth that grows with the level, from 0 px at level 0 to 120 px at level 100.
 - Missile and mine items that turned white (about to go off as rogue heat seekers or mines) are avoided, as a human would.
 
 ### Map analysis
@@ -545,7 +552,9 @@ Below level 100 the bot reacts later and makes more mistakes. The effects grow w
 | Reaction delay (ticks) to new shots and course changes | 4 | 2 | 1 | 0 |
 | Aiming error, drifting (±3 · u dir units) | ±3 | ±1.9 | ±1.1 | 0 |
 | Steering error, drifting (±4 · u) | ±4 | ±2.5 | ±1.5 | 0 |
-| Overlooked shots (30 % · u) | 30 % | 19 % | 11 % | 0 |
+| Reaction delay to missiles (ticks) | 8 | 5 | 3 | 0 |
+| Shield, ECM and other gadgets against missiles later by (ticks) | 6 | 4 | 2 | 0 |
+| Misjudged course of shots and missiles (±12° · u) | ±12° | ±7° | ±5° | 0 |
 | Thrust lost (8 % · u) | 8 % | 5 % | 3 % | 0 |
 | Noise on plan costs (500 · u) | 500 | 310 | 190 | 0 |
 | Opponent motion models | no | yes | yes | yes |

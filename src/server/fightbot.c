@@ -72,6 +72,7 @@
 #define FB_AIM_H		8	/* ticks the aim is scored */
 #define FB_MAX_CAND		128
 #define FB_MAX_SHOTS		64
+#define FB_MAX_HOMING		4	/* homing missiles simulated in the rollouts */
 #define FB_MAX_ENEMIES		16
 #define FB_HIST			8	/* ticks of position history */
 #define FB_NFIELDS		12	/* cached distance fields to moving goals */
@@ -104,6 +105,7 @@
 #define FB_IMPACT_COST		10.0	/* the same for one ahead, beyond the rollout */
 #define FB_RICH_SHOTS		40	/* maxPlayerShots from which on shots are plenty */
 #define FB_SPRAY		8	/* then fire at him this far off the nose (dir units) */
+#define FB_MINE_R		120.0	/* berth given to mines at level 100, 0 at level 0 (px) */
 #define FB_SHOT_COST		6.5e4	/* a hit by a seen shot */
 #define FB_VSHOT_COST		2.2e3	/* a hit by a virtual shot */
 /*
@@ -114,7 +116,9 @@
 #define FB_STEER_ERR		4.0	/* heading error at level 1 (dir units) */
 #define FB_AIM_ERR		3.0	/* aiming error at level 1 (dir units) */
 #define FB_POWER_LOSS		0.08	/* share of the thrust lost at level 1 */
-#define FB_OVERLOOK		0.30	/* share of shots overlooked at level 1 */
+#define FB_MISSILE_DELAY	8.0	/* reaction delay to missiles at level 1 (ticks) */
+#define FB_TECH_DELAY		6.0	/* the gadgets come this much later still */
+#define FB_COURSE_ERR		12.0	/* misjudged course of shots at level 1 (degrees) */
 #define FB_LEARN_SUBDIR		"xpilot-tng/fightbot"
 #define FB_LEARN_VERSION	3
 #define FB_SAVE_TICKS		(300 * 12)
@@ -257,7 +261,9 @@ typedef struct {
     unsigned long last_missile, last_mine, last_ecm, last_transport;
     unsigned long last_hyper, last_eshield, last_phase;
     /* what this tick's scan found */
-    double	missile_dist, heat_dist, mine_dist;
+    double	missile_dist, torp_dist, heat_dist, mine_dist;
+    double	homing_t;	/* ticks until the next homing missile is here */
+    bot_notices_t notices;
     int		unavoidable;
     /* learning */
     double	gene[FB_NGENES], eps[FB_NGENES];
@@ -308,7 +314,17 @@ typedef struct {
     unsigned	reach;		/* bit k: may meet the ship in step k (from t0) */
     double	t0;		/* fired at this tick (virtual shots) */
     double	weight, r;
+    bool	tech;		/* noticed long enough to use the gadgets */
 } fb_shot_t;
+
+/* A homing missile coming after us; the rollouts let it chase the ship. */
+typedef struct {
+    double	x, y;		/* relative */
+    double	speed, max_speed, acc;
+    int		dir, turn;
+    double	life, r;
+    bool	tech;
+} fb_homing_t;
 
 typedef struct {
     double	x, y, vx, vy;
@@ -351,6 +367,8 @@ typedef struct {
     /* threats */
     int		nshots;
     fb_shot_t	shots[FB_MAX_SHOTS];
+    int		nhoming;
+    fb_homing_t	homing[FB_MAX_HOMING];
     int		nen;
     fb_enemy_t	en[FB_MAX_ENEMIES];
     double	ram_cost;
@@ -370,7 +388,7 @@ typedef struct {
 } fb_learn_t;
 
 static void Fb_shot_path(fb_shot_t *sh, double ox, double oy, double x, double y,
-			 double vx, double vy, double life, bool bounce);
+			 double vx, double vy, double acc, double life, bool bounce);
 
 /* ------------------------------------------------------------------------
  * Globals
@@ -1617,6 +1635,12 @@ static bool Fb_object_hostile(player_t *pl, object_t *o)
 	&& o->type != OBJ_HEAT_SHOT && o->type != OBJ_MINE
 	&& o->type != OBJ_PULSE)
 	return false;
+    /* our own mines do nothing to us while we are immune */
+    if (o->type == OBJ_MINE && o->id == pl->id && BIT(o->obj_status, OWNERIMMUNE))
+	return false;
+    /* nor does a torpedo we just launched */
+    if (o->type == OBJ_TORPEDO && o->id == pl->id && o->fuse > 0)
+	return false;
     /* our own shots can come back off a wall or be overtaken; mines hurt too */
     if (o->id == pl->id)
 	return !options.selfImmunity && o->type != OBJ_PULSE;
@@ -1629,26 +1653,66 @@ static bool Fb_object_hostile(player_t *pl, object_t *o)
 }
 
 /*
+ * Add a homing missile to those the rollouts simulate; when there are too
+ * many, only the closest ones.  A farther one that had to go is forgotten.
+ */
+static bool Fb_add_homing(fb_ctx_t *cx, const missileobject_t *m, double rx, double ry,
+			  double r, double err, bool tech)
+{
+    fb_homing_t *h;
+    int i;
+
+    if (cx->nhoming < FB_MAX_HOMING)
+	h = &cx->homing[cx->nhoming++];
+    else {
+	h = &cx->homing[0];
+	for (i = 1; i < cx->nhoming; i++)
+	    if (LENGTH(cx->homing[i].x, cx->homing[i].y) > LENGTH(h->x, h->y))
+		h = &cx->homing[i];
+	if (LENGTH(rx, ry) >= LENGTH(h->x, h->y))
+	    return true;
+    }
+    h->x = rx;
+    h->y = ry;
+    h->speed = MAX(LENGTH(m->vel.x, m->vel.y), 1.0);
+    h->max_speed = m->missile_max_speed;
+    /* missiles turn and accelerate once per frame, not per tick */
+    h->acc = SMART_SHOT_ACC * (m->type == OBJ_HEAT_SHOT ? HEAT_ACC_FACT : 1.0) / timeStep;
+    h->turn = (int)((int)m->missile_turnspeed / timeStep + 0.5);
+    h->dir = MOD2(Bot_dir_of(m->vel.x, m->vel.y)
+		  + (int)floor(err * RES / 360.0 + 0.5), RES);
+    h->life = m->life;
+    h->r = r;
+    h->tech = tech;
+    return true;
+}
+
+/*
  * Seen dangers: shots, missiles, mines in view.  With the reaction delay
  * a new shot is noticed 'delay' ticks late (where it is then is no secret,
- * it flies straight on), and at low levels some are overlooked.  Also notes near misses, who shoots at us and how much
- * the enemies fire.
+ * it flies straight on), missiles later still, and low levels misjudge the
+ * courses.  Also notes near misses, who shoots at us and how much the
+ * enemies fire.
  */
 static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 {
     double ox = cx->ox, oy = cx->oy, u = Bot_unskill(level);
     int i, delay = Fb_delay(level), near_miss = 0;
-    unsigned overlook = (unsigned)(FB_OVERLOOK * u * 1000.0);
+    int missile_delay = (int)(FB_MISSILE_DELAY * u + 0.5);
+    int tech_delay = missile_delay + (int)(FB_TECH_DELAY * u + 0.5);
     static int fired[NUM_IDS];
     static unsigned long fired_tick[NUM_IDS];
 
-    cx->nshots = 0;
-    d->missile_dist = d->heat_dist = d->mine_dist = 1e9;
+    cx->nshots = cx->nhoming = 0;
+    d->homing_t = 1e9;
+    d->missile_dist = d->torp_dist = d->heat_dist = d->mine_dist = 1e9;
     if (pl->damaged > 0)
 	return;		/* blinded */
     for (i = 0; i < NumObjs; i++) {
 	object_t *o = Obj[i];
 	double rx, ry, dvx, dvy, tc, dmin, dist, age = 1e9, r = FB_SHIP_R + 4.0;
+	double err = 0.0;
+	bool tech = true;
 	fb_shot_t *sh;
 
 	if (!Fb_object_hostile(pl, o))
@@ -1669,13 +1733,22 @@ static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	}
 	if (age < delay)
 	    continue;	/* not noticed yet */
-	/* the same shots each tick: hashed by pool slot, reproducible runs */
-	if (overlook > 0
-	    && (((unsigned)Object_slot(o) * 2654435761u) >> 16) % 1000 < overlook)
-	    continue;
+	if (Bot_is_missile(o)) {
+	    int seen = Bot_notice(&d->notices, o, FbTick);
+
+	    if (seen < missile_delay)
+		continue;
+	    tech = seen >= tech_delay;
+	}
+	if (Bot_is_missile(o) || o->type == OBJ_SHOT || o->type == OBJ_CANNON_SHOT)
+	    err = Bot_misjudge(o, pl->id) * FB_COURSE_ERR * u;
 	dist = LENGTH(rx, ry);
-	if (o->type == OBJ_SMART_SHOT || o->type == OBJ_TORPEDO)
+	if (!tech)
+	    ;	/* seen, but no gadget at hand yet */
+	else if (o->type == OBJ_SMART_SHOT)
 	    d->missile_dist = MIN(d->missile_dist, dist);
+	else if (o->type == OBJ_TORPEDO)
+	    d->torp_dist = MIN(d->torp_dist, dist);
 	else if (o->type == OBJ_HEAT_SHOT)
 	    d->heat_dist = MIN(d->heat_dist, dist);
 	else if (o->type == OBJ_MINE)
@@ -1692,20 +1765,36 @@ static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 	}
 	if (cx->nshots >= FB_MAX_SHOTS)
 	    continue;
-	if (o->type == OBJ_MINE || o->type == OBJ_ITEM)
+	if (o->type == OBJ_MINE) {
+	    r = FB_MINE_R * level / 100.0;
+	    if (r <= 0.0)
+		continue;
+	} else if (o->type == OBJ_ITEM)
 	    r = MINE_RANGE * 0.6;
 	else if (o->type == OBJ_ASTEROID || o->type == OBJ_WRECKAGE)
 	    r = FB_SHIP_R + 4.0 + o->pl_range;
-	else if (o->type == OBJ_SMART_SHOT || o->type == OBJ_HEAT_SHOT
-		 || o->type == OBJ_TORPEDO)
+	else if (o->type == OBJ_TORPEDO)
+	    r = FB_SHIP_R + TORPEDO_RANGE;	/* goes off close by */
+	else if (o->type == OBJ_SMART_SHOT || o->type == OBJ_HEAT_SHOT)
 	    r = FB_SHIP_R + 12.0;
 	if (dist > 160.0 + FB_NEAR_H * (2.0 * cx->acc + LENGTH(o->vel.x, o->vel.y)) + r)
 	    continue;
 	/* our own: only when it may have bounced (it is old enough) */
 	if (o->id == pl->id && o->type == OBJ_SHOT && age < 3.0)
 	    continue;
+	if (tech && (o->type == OBJ_SMART_SHOT || o->type == OBJ_HEAT_SHOT) && o->id != pl->id) {
+	    double closing = -(rx * dvx + ry * dvy) / MAX(dist, 1.0);
+
+	    if (closing > 0.0)
+		d->homing_t = MIN(d->homing_t, (dist - r - 8.0) / closing);
+	}
+	/* homing missiles come after us (our own are after somebody else) */
+	if ((o->type == OBJ_SMART_SHOT || o->type == OBJ_HEAT_SHOT) && o->id != pl->id
+	    && Fb_add_homing(cx, MISSILE_PTR(o), rx, ry, r, err, tech))
+	    continue;
 	sh = &cx->shots[cx->nshots++];
 	sh->t0 = 0.0;
+	sh->tech = tech;
 	sh->weight = FB_SHOT_COST;
 	sh->r = r;
 	{
@@ -1715,14 +1804,14 @@ static void Fb_scan_objects(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 		: (o->type == OBJ_SHOT || o->type == OBJ_CANNON_SHOT) ? options.shotsWallBounce
 		: options.missilesWallBounce;
 
-	    /* homing missiles come at us */
-	    if (o->type == OBJ_SMART_SHOT || o->type == OBJ_HEAT_SHOT) {
-		double sp = LENGTH(o->vel.x, o->vel.y), l = MAX(dist, 1.0);
+	    if (err != 0.0) {
+		double c = cos(err * PI / 180.0), s = sin(err * PI / 180.0);
 
-		vx = pl->vel.x - rx / l * MAX(sp, 8.0);
-		vy = pl->vel.y - ry / l * MAX(sp, 8.0);
+		vx = o->vel.x * c - o->vel.y * s;
+		vy = o->vel.x * s + o->vel.y * c;
 	    }
-	    Fb_shot_path(sh, ox, oy, rx, ry, vx, vy, life, bounce);
+	    Fb_shot_path(sh, ox, oy, rx, ry, vx, vy,
+			 o->type == OBJ_TORPEDO ? Bot_torpedo_acc(o) : 0.0, life, bounce);
 	}
 	(void)dmin;
     }
@@ -1841,7 +1930,7 @@ static inline void Fb_gravity(double x, double y, double *gx, double *gy)
  * ending when it hits one otherwise or its life runs out.
  */
 static void Fb_shot_path(fb_shot_t *sh, double ox, double oy, double x, double y,
-			 double vx, double vy, double life, bool bounce)
+			 double vx, double vy, double acc, double life, bool bounce)
 {
     int t, k;
 
@@ -1859,6 +1948,12 @@ static void Fb_shot_path(fb_shot_t *sh, double ox, double oy, double x, double y
 		Fb_gravity(ox + x, oy + y, &gx, &gy);
 		vx += gx * 0.5;
 		vy += gy * 0.5;
+	    }
+	    if (acc > 0.0) {	/* a torpedo speeds up */
+		double sp = MAX(LENGTH(vx, vy), 1e-3);
+
+		vx += vx / sp * acc * 0.5;
+		vy += vy / sp * acc * 0.5;
 	    }
 	    nx = x + vx * 0.5;
 	    ny = y + vy * 0.5;
@@ -2065,10 +2160,12 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 			 fb_flags_t *fl)
 {
     fb_state_t s = cx->s0;
+    fb_homing_t hom[FB_MAX_HOMING];
     double cost = 0.0, need = cx->ship_r + cx->margin, gmin = 1e9, bump = 0.0;
     int t, i, hits = 0, nose = cx->tdir;
 
     need = MIN(need, cx->clear0 - 1.0);
+    memcpy(hom, cx->homing, sizeof(hom[0]) * cx->nhoming);
     if (fl)
 	fl->shot_t = fl->ram_t = -1;
 
@@ -2214,7 +2311,28 @@ static double Fb_rollout(const fb_ctx_t *cx, const fb_cand_t *cand, fb_cand_t *r
 	    if (Bot_cpa2(px0, py0, s.x, s.y, sh->px[k], sh->py[k], sh->px[k + 1], sh->py[k + 1])
 		< sqr(sh->r + cx->margin)) {
 		cost += sh->weight * (1.0 - 0.5 * t / FB_NEAR_H);
-		if (fl && fl->shot_t < 0 && sh->t0 == 0.0 && sh->weight >= FB_SHOT_COST)
+		if (fl && fl->shot_t < 0 && sh->t0 == 0.0 && sh->weight >= FB_SHOT_COST
+		    && sh->tech)
+		    fl->shot_t = t;
+	    }
+	}
+	/* homing missiles chase the ship, as in Update_missile() */
+	for (i = 0; i < cx->nhoming; i++) {
+	    fb_homing_t *h = &hom[i];
+	    double lead, mx0 = h->x, my0 = h->y;
+
+	    if (t >= h->life)
+		continue;
+	    lead = LENGTH(s.x - h->x, s.y - h->y) / h->speed;
+	    h->dir = Bot_turn_toward(h->dir, Bot_dir_of(s.x + s.vx * lead - h->x,
+							s.y + s.vy * lead - h->y), h->turn);
+	    if (h->speed < h->max_speed)
+		h->speed += h->acc;
+	    h->x += tcos(h->dir) * h->speed;
+	    h->y += tsin(h->dir) * h->speed;
+	    if (Bot_cpa2(px0, py0, s.x, s.y, mx0, my0, h->x, h->y) < sqr(h->r + cx->margin)) {
+		cost += FB_SHOT_COST * (1.0 - 0.5 * t / FB_NEAR_H);
+		if (fl && fl->shot_t < 0 && h->tech)
 		    fl->shot_t = t;
 	    }
 	}
@@ -2390,7 +2508,7 @@ static void Fb_ctx_init(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 			 rx + c->vx * sh->t0 + FB_GUN_OFF * tcos(c->dir),
 			 ry + c->vy * sh->t0 + FB_GUN_OFF * tsin(c->dir),
 			 c->vx + options.shotSpeed * tcos(c->dir),
-			 c->vy + options.shotSpeed * tsin(c->dir),
+			 c->vy + options.shotSpeed * tsin(c->dir), 0.0,
 			 options.shotLife, options.shotsWallBounce);
 	}
     }
@@ -2462,6 +2580,8 @@ static fb_flags_t Fb_fly(player_t *pl, fb_data_t *d, int level, fb_ctx_t *cx)
 		if (sqr(sh->px[k]) + sqr(sh->py[k]) < sqr(300.0))
 		    near = true;
 	}
+	if (cx->nhoming > 0)
+	    near = true;
 	if (!near)
 	    nheads = 0;
     }
@@ -3591,7 +3711,7 @@ static void Fb_use_items(player_t *pl, fb_data_t *d, int level, const fb_flags_t
 
     /* ECM: homing missiles and mines close by, or an enemy in reach */
     if (pl->item[ITEM_ECM] > 0 && fuel > -ED_ECM + 50.0 && FbTick - d->last_ecm > 18) {
-	bool use = d->missile_dist < ECM_DISTANCE * 0.4 || d->mine_dist < ECM_DISTANCE * 0.5
+	bool use = d->missile_dist < ECM_DISTANCE * 0.6 || d->mine_dist < ECM_DISTANCE * 0.5
 	    || (seen && dist < ECM_DISTANCE * 0.6);
 
 	if (use) {
@@ -3678,16 +3798,17 @@ static void Fb_use_items(player_t *pl, fb_data_t *d, int level, const fb_flags_t
 
     /* deflector against shots and missiles close by */
     if (Player_has_deflector(pl)) {
-	bool want = (d->danger > 1.0 || d->missile_dist < 300.0 || d->heat_dist < 300.0)
+	bool want = (d->danger > 1.0 || d->missile_dist < 300.0 || d->torp_dist < 300.0
+		     || d->heat_dist < 300.0)
 	    && fuel > fmax * 0.2;
 
 	if (want != (BIT(pl->used, USES_DEFLECTOR) ? true : false))
 	    Deflector(pl, want);
     }
 
-    /* emergency thrust for long ways and falling back */
+    /* emergency thrust for long ways, falling back and against homing missiles */
     if (Player_has_emergency_thrust(pl)) {
-	bool want = d->mode == FB_FALLBACK
+	bool want = d->mode == FB_FALLBACK || d->missile_dist < 300.0 || d->heat_dist < 300.0
 	    || ((d->mode == FB_HUNT || d->mode == FB_SEARCH) && dist > 1500.0);
 
 	if (want != Player_uses_emergency_thrust(pl))
@@ -3838,6 +3959,9 @@ static void Robot_fight_play(player_t *pl)
     Fb_think(pl, d, level);
     Fb_set_goal(pl, d, level, &cx);
     fl = Fb_fly(pl, d, level, &cx);
+    /* a homing missile this close: do not trust in the dodge alone */
+    if (fl.valid && d->homing_t <= 1.5 && (fl.shot_t < 0 || fl.shot_t > 1))
+	fl.shot_t = 1;
 
     /*
      * Shields (where allowed) against what the best plan cannot avoid; the

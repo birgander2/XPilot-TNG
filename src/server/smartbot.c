@@ -18,6 +18,7 @@
  */
 
 #include "xpserver.h"
+#include "botcore.h"
 #include <sys/stat.h>
 
 #define WITHIN(NOW,THEN,DIFF) (NOW<=THEN && (THEN-NOW)<DIFF)
@@ -140,6 +141,13 @@ typedef struct robot_smart_data {
     int			episode_deaths;		/* Deaths already counted as episodes */
     bool		genes_sampled;
     bool		cut_thrust;		/* Heat seeker nearby: coast this tick */
+
+    /* Running away when it gets hot (Smart_flee) */
+    bot_notices_t	notices;		/* Missiles seen, for the reaction time */
+    int			flee_ticks;		/* Keep running this long */
+    int			flee_cool;		/* No running again before that */
+    vector_t		flee_vec;		/* Away from the shots */
+    int			hyper_cool;
 
     /* Ball delivery state */
     int			throw_side;		/* Swing side (+1/-1) of a throw, 0 = none */
@@ -1820,6 +1828,14 @@ static void Smart_steer_to_dir(player_t *pl, int desired_dir)
  * Multi-Ray Wall Avoidance & CPA Projectile Threat Scanner
  * ========================================================================= */
 
+/* Skill below level 100 (see Bot_unskill()), values at level 1 */
+#define SMART_MISSILE_DELAY	8.0	/* reaction delay to missiles (ticks) */
+#define SMART_TECH_DELAY	8.0	/* shield, ECM and so on come this much later still */
+#define SMART_COURSE_ERR	15.0	/* misjudged course of missiles (degrees) */
+#define SMART_FLEE_TICKS	24	/* how long he runs after the last danger */
+#define SMART_FLEE_SHOTS	3	/* this many shots about to hit are too hot */
+#define SMART_MINE_RADIUS	80.0	/* berth given to mines at level 100, 0 at level 0 (px) */
+
 static void Smart_scan_environment(player_t *pl,
 				   vector_t *repulse_vec,
 				   bool *need_shield_now,
@@ -1837,6 +1853,11 @@ static void Smart_scan_environment(player_t *pl,
     double py = CLICK_TO_PIXEL(pl->pos.cy);
     double lookahead_dist;
     int num_rays = (eff_level >= 50) ? 16 : 8;
+    double unskill = Bot_unskill(eff_level);
+    int missile_delay = (int)(SMART_MISSILE_DELAY * unskill + 0.5);
+    int tech_delay = missile_delay + (int)(SMART_TECH_DELAY * unskill + 0.5);
+    int hot_shots = 0;
+    vector_t away = { 0.0, 0.0 };
 
     repulse_vec->x = 0.0;
     repulse_vec->y = 0.0;
@@ -1904,7 +1925,7 @@ static void Smart_scan_environment(player_t *pl,
     }
 
     /* 2. CPA (Closest Point of Approach) Object, Item & Projectile Scanner */
-    killing_shots = KILLING_SHOTS;
+    killing_shots = KILLING_SHOTS | OBJ_MINE_BIT;
     if (options.treasureCollisionMayKill)
 	killing_shots |= OBJ_BALL_BIT;
     if (options.wreckageCollisionMayKill)
@@ -1923,6 +1944,7 @@ static void Smart_scan_environment(player_t *pl,
     for (j = 0; j < obj_count; j++) {
 	object_t *obj = obj_list[j];
 	double rx, ry, rvx, rvy, dist_sq, dist;
+	bool tech = true;	/* noticed long enough for shield, ECM ... */
 
 	if (obj->type == OBJ_SPARK || obj->type == OBJ_DEBRIS)
 	    continue;
@@ -1990,6 +2012,10 @@ static void Smart_scan_environment(player_t *pl,
 	    continue;
 	if (obj->id == pl->id && options.selfImmunity)
 	    continue;
+	/* our own mines do nothing to us while we are immune */
+	if (obj->type == OBJ_MINE && obj->id == pl->id
+	    && BIT(obj->obj_status, OWNERIMMUNE))
+	    continue;
 	if (obj->type == OBJ_PULSE) {
 	    pulseobject_t *pulse = PULSE_PTR(obj);
 	    if (pulse->id == pl->id && !pulse->pulse_refl)
@@ -1999,11 +2025,32 @@ static void Smart_scan_environment(player_t *pl,
 	/* Compute Time to Closest Approach (TCA) and Closest Point of Approach (CPA) */
 	rvx = obj->vel.x - pl->vel.x;
 	rvy = obj->vel.y - pl->vel.y;
+	if (Bot_is_missile(obj)) {
+	    /* Lower levels react late to missiles and misjudge their course */
+	    int seen = Bot_notice(&my_data->notices, obj, (unsigned long)RoundCounter);
+	    double err = Bot_misjudge(obj, pl->id) * SMART_COURSE_ERR * unskill * PI / 180.0;
+	    double c = cos(err), s = sin(err), vx = rvx;
+
+	    if (seen < missile_delay)
+		continue;
+	    tech = seen >= tech_delay;
+	    if (obj->type == OBJ_TORPEDO) {	/* it speeds up: reckon with more */
+		double sp = MAX(LENGTH(obj->vel.x, obj->vel.y), 1.0);
+
+		rvx += obj->vel.x / sp * 2.0 * Bot_torpedo_acc(obj);
+		rvy += obj->vel.y / sp * 2.0 * Bot_torpedo_acc(obj);
+		vx = rvx;
+	    }
+	    rvx = vx * c - rvy * s;
+	    rvy = vx * s + rvy * c;
+	}
 	{
 	    double v_sq = rvx * rvx + rvy * rvy;
 	    double tca = (v_sq > 0.01) ? (-(rx * rvx + ry * rvy) / v_sq) : 0.0;
 	    double horizon = 12.0 + 28.0 * (eff_level / 100.0);
 	    double cpa_x, cpa_y, cpa_dist, danger_radius;
+	    /* mini mines look like full size ones: assume the worst, as a human must */
+	    double range = (obj->type == OBJ_MINE) ? MINE_RANGE : obj->pl_range;
 
 	    if (tca < 0.0)
 		tca = 0.0;
@@ -2013,7 +2060,12 @@ static void Smart_scan_environment(player_t *pl,
 	    cpa_x = rx + rvx * tca;
 	    cpa_y = ry + rvy * tca;
 	    cpa_dist = LENGTH(cpa_x, cpa_y);
-	    danger_radius = SHIP_SZ * 2.4 + obj->pl_range;
+	    danger_radius = SHIP_SZ * 2.4 + range;
+
+	    /* The berth given to mines depends on the level */
+	    if (obj->type == OBJ_MINE
+		&& cpa_dist >= SMART_MINE_RADIUS * eff_level / 100.0)
+		continue;
 
 	    if (cpa_dist < danger_radius * 2.2) {
 		/* Steer perpendicular to incoming projectile velocity */
@@ -2023,6 +2075,16 @@ static void Smart_scan_environment(player_t *pl,
 		double weight = my_data->genes.evade_weight * 28.0 / (tca + 1.5);
 
 		*high_threat = true;
+		/*
+		 * A hail of shots makes him run.  Missiles do not: they follow
+		 * for minutes, running only puts the hit off.
+		 */
+		if ((obj->type == OBJ_SHOT || obj->type == OBJ_CANNON_SHOT)
+		    && obj->id != pl->id && tca > 0.0 && tca < 10.0 && dist > 0.1) {
+		    hot_shots++;
+		    away.x -= rx / dist / (tca + 1.5);
+		    away.y -= ry / dist / (tca + 1.5);
+		}
 		if (plen > 0.1) {
 		    /* Pick side that moves us away from cpa_x, cpa_y */
 		    if (perp_x * cpa_x + perp_y * cpa_y > 0.0) {
@@ -2038,22 +2100,52 @@ static void Smart_scan_environment(player_t *pl,
 	    }
 
 	    /* Precision Shield Activation (only raise shields right before impact) */
-	    if ((tca <= 2.2 && cpa_dist <= SHIP_SZ + obj->pl_range + 22.0)
-		|| dist <= SHIP_SZ + obj->pl_range + 24.0) {
-		*need_shield_now = true;
+	    if ((tca <= 2.2 && cpa_dist <= SHIP_SZ + range + 22.0)
+		|| dist <= SHIP_SZ + range + 24.0
+		/* a homing missile does not fly past */
+		|| ((obj->type == OBJ_SMART_SHOT || obj->type == OBJ_HEAT_SHOT)
+		    && obj->id != pl->id && tca > 0.0
+		    && dist <= SHIP_SZ + range + 24.0 + 2.2 * sqrt(v_sq))) {
+		if (tech)
+		    *need_shield_now = true;
 	    }
 
 	    /* Smart countermeasures */
+	    if (!tech)
+		continue;
+	    /* About to be hit: running away the quick way */
+	    if (Bot_is_missile(obj) && obj->id != pl->id && tca > 0.0 && tca <= 3.0
+		&& cpa_dist <= SHIP_SZ + range + 8.0
+		&& pl->item[ITEM_HYPERJUMP] > 0 && my_data->hyper_cool <= 0) {
+		Initiate_hyperjump(pl);
+		my_data->hyper_cool = 24;
+	    }
 	    if (obj->type == OBJ_SMART_SHOT && dist < ECM_DISTANCE / 3)
 		Fire_ecm(pl);
-	    else if (obj->type == OBJ_MINE && dist < ECM_DISTANCE / 2)
+	    else if (obj->type == OBJ_MINE && dist < ECM_DISTANCE / 2
+		     && !BIT(obj->obj_status, CONFUSED))
 		Fire_ecm(pl);
 	    else if (obj->type == OBJ_HEAT_SHOT && dist < 8 * BLOCK_SZ) {
-		my_data->cut_thrust = true;	/* enforced at the end of Smart_fly_towards */
+		/* coasting is for one that will miss: else get out of its way */
+		if (cpa_dist > SHIP_SZ + range + 24.0)
+		    my_data->cut_thrust = true;	/* enforced at the end of Smart_fly_towards */
 		if (pl->fuel.num_tanks > 0 && pl->fuel.sum > my_data->fuel_l1)
 		    Tank_handle_detach(pl);
 	    }
 	}
+    }
+
+    if (my_data->hyper_cool > 0)
+	my_data->hyper_cool--;
+    if (my_data->flee_cool > 0)
+	my_data->flee_cool--;
+    if (my_data->flee_ticks > 0)
+	my_data->flee_ticks--;
+    if (hot_shots >= SMART_FLEE_SHOTS && my_data->flee_cool <= 0) {
+	my_data->flee_ticks = SMART_FLEE_TICKS;
+	/* back into the fight for a while after this */
+	my_data->flee_cool = SMART_FLEE_TICKS + 5 * 12;
+	my_data->flee_vec = away;
     }
 
     /* Convert best_item_i from obj_list[] index to global Obj[] index */
@@ -4087,6 +4179,62 @@ static bool Smart_play_role(player_t *pl, player_t *enemy, double enemy_dist,
     }
 }
 
+/*
+ * It gets hot: break off and run away from the dangers and the enemy, the
+ * way that is free of walls.  Dodging goes on through repulse_vec.
+ */
+static void Smart_flee(player_t *pl, player_t *enemy, double enemy_dist, vector_t repulse_vec)
+{
+    robot_smart_data_t *my_data = Robot_smart_get_data(pl);
+    double ax = my_data->flee_vec.x, ay = my_data->flee_vec.y;
+    double alen = LENGTH(ax, ay), v = LENGTH(pl->vel.x, pl->vel.y), best = -1e9;
+    clpos_t to = pl->pos;
+    bool free_way = false;
+    int i;
+
+    if (alen > 1e-6) {
+	ax /= alen;
+	ay /= alen;
+    }
+    if (enemy != NULL && enemy_dist > 1.0) {
+	ax -= 0.5 * WRAP_DX(CLICK_TO_PIXEL(enemy->pos.cx - pl->pos.cx)) / enemy_dist;
+	ay -= 0.5 * WRAP_DY(CLICK_TO_PIXEL(enemy->pos.cy - pl->pos.cy)) / enemy_dist;
+
+	/* something for the pursuer */
+	if (pl->item[ITEM_MINE] > 0 && enemy_dist < 7.0 * BLOCK_SZ
+	    && !WITHIN(my_data->robot_count, my_data->last_dropped_mine, 14)
+	    && pl->fuel.sum > my_data->fuel_l2) {
+	    Place_mine(pl);
+	    my_data->last_dropped_mine = my_data->robot_count;
+	}
+    }
+    for (i = 0; i < 16; i++) {
+	double c = tcos(i * RES / 16), s = tsin(i * RES / 16);
+	double score = ax * c + ay * s;
+	clpos_t p;
+	bool los;
+
+	if (v > 1.0)	/* turning around costs time */
+	    score += 0.4 * (pl->vel.x * c + pl->vel.y * s) / v;
+	p.cx = pl->pos.cx + PIXEL_TO_CLICK(c * 10.0 * BLOCK_SZ);
+	p.cy = pl->pos.cy + PIXEL_TO_CLICK(s * 10.0 * BLOCK_SZ);
+	p = World_wrap_clpos(p);
+	if (!World_contains_clpos(p))
+	    continue;
+	los = Smart_has_line_of_sight(pl, pl->pos, p, false);
+	if (!los)
+	    score -= 3.0;
+	if (score > best) {
+	    best = score;
+	    to = p;
+	    free_way = los;
+	}
+    }
+    if (!free_way)
+	to = Smart_find_next_waypoint(pl, to);
+    Smart_fly_towards(pl, to, 32.0, repulse_vec, NULL);
+}
+
 /* =========================================================================
  * Lifecycle & Main Play Loop
  * ========================================================================= */
@@ -4417,7 +4565,7 @@ static void Robot_smart_play(player_t *pl)
     bool war_seen = false, war_los = false;
     double war_dist = 0.0;
     int aim_dir = pl->dir;
-    bool has_aim_dir = false;
+    bool has_aim_dir = false, fleeing;
     int i, rl_state;
 
     if (my_data->robot_count <= 0)
@@ -4557,7 +4705,11 @@ static void Robot_smart_play(player_t *pl)
      * a ball the ship's heading belongs to the towing controller, which turns
      * to the enemy only while the pair coasts (carrier_aim).
      */
-    if (best_enemy != NULL) {
+    /* Too hot: no shooting, just away (not in a race, at war or with a ball) */
+    fleeing = my_data->flee_ticks > 0 && war == NULL
+	      && !BIT(world->rules->mode, TIMING)
+	      && !BIT(pl->have, HAS_BALL) && pl->ball == NULL;
+    if (best_enemy != NULL && !fleeing) {
 	Smart_engage_enemy(pl, best_enemy, best_enemy_dist, best_enemy_los,
 			   LENGTH(repulse_vec.x, repulse_vec.y) > 10.0
 			   || BIT(pl->have, HAS_BALL),
@@ -4595,6 +4747,11 @@ static void Robot_smart_play(player_t *pl)
     if ((BIT(pl->have, HAS_BALL) || pl->ball != NULL)
 	&& Smart_handle_ctf(pl, repulse_vec, &aim_dir, &has_aim_dir))
 	return;
+
+    if (fleeing) {
+	Smart_flee(pl, best_enemy, best_enemy_dist, repulse_vec);
+	return;
+    }
 
     /* Critical fuel -> navigate to nearest fuel pack or fuel station */
     if (pl->fuel.sum < my_data->fuel_l2 || my_data->current_tactic == TACTIC_HARVEST_REFUEL) {

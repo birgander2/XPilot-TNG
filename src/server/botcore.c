@@ -44,6 +44,43 @@ double Bot_unskill(int level)
     return pow((100 - level) / 99.0, 0.7);
 }
 
+/*
+ * Ticks since the bot first saw this object; to be called each tick it is
+ * in view.  A slot whose life went up holds a new object.
+ */
+int Bot_notice(bot_notices_t *n, const object_t *o, unsigned long tick)
+{
+    int i, slot = Object_slot(o), use = 0;
+
+    for (i = 0; i < BOT_NOTICES; i++) {
+	bot_notice_t *e = &n->e[i];
+
+	if (e->last != 0 && e->slot == slot && tick - e->last <= 6
+	    && o->life <= e->life) {
+	    e->last = tick;
+	    e->life = o->life;
+	    return (int)(tick - e->first);
+	}
+	if (e->last < n->e[use].last)
+	    use = i;
+    }
+    n->e[use].slot = slot;
+    n->e[use].life = o->life;
+    n->e[use].first = n->e[use].last = tick;
+    return 0;
+}
+
+/*
+ * How this bot misjudges the course of this object, -1 .. 1: the same
+ * each tick, so that it does not dither.
+ */
+double Bot_misjudge(const object_t *o, int id)
+{
+    unsigned h = ((unsigned)Object_slot(o) + 7919u * (unsigned)id) * 2654435761u;
+
+    return (double)((h >> 16) % 2001) / 1000.0 - 1.0;
+}
+
 /* Thrust power of the skill level; at level 1 the share 'loss' is missing. */
 double Bot_power(int level, double loss)
 {
